@@ -421,7 +421,7 @@ async function main() {
         const armW = wOf(vi, ['upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r']);
         if (L.sleeves === 'none' && armW > 0.45) return false;
         if (L.sleeves === 'short' && wOf(vi, FORE) > 0.3) return false;
-        const bottom = L.bottom === 'hip' ? hipY : waistY - 0.6;
+        const bottom = L.bottom === 'hip' ? hipY : typeof L.bottom === 'number' ? waistY + L.bottom : waistY - 0.6;
         if (p[1] < bottom && armW < 0.5) return false;
         if (L.openFront && armW < 0.3) {
           const half = openHalf(L, p[1]);
@@ -440,9 +440,16 @@ async function main() {
         return p[1] < waistY && p[1] > waistY - 0.45 && wOf(vi, ARM) + wOf(vi, HAND) < 0.1;
       },
       feet: () => false,
-      boots: (vi) => {
+      boots: (vi, L) => {
         const p = P0[vi];
+        if (L.high) return p[1] < kneeY + L.high && p[1] > ankleY - 0.1 && wOf(vi, ['thigh_l', 'thigh_r', 'calf_l', 'calf_r', ...FOOT]) > 0.5 && wOf(vi, ['pelvis', 'spine_01']) < 0.3;
         return p[1] < kneeY - 0.3 && p[1] > ankleY - 0.1 && wOf(vi, ['calf_l', 'calf_r', ...FOOT]) > 0.5;
+      },
+      // gloves; `fingerless` leaves the outer finger joints bare
+      hands: (vi, L) => {
+        if (wOf(vi, HAND) < 0.45) return false;
+        if (L.fingerless && wOf(vi, HAND.filter((b) => /_0[23]_/.test(b))) > 0.25) return false;
+        return true;
       },
     };
 
@@ -702,9 +709,16 @@ async function main() {
       const offsetFor = (vi) => {
         const p = P0[vi];
         const n = N0[vi];
-        if (spec.hair.style === 'crop') {
+        if (spec.hair.style === 'crop' || spec.hair.style === 'bunBack' || spec.hair.style === 'locs') {
           // close crop with a slightly fuller top
           return spec.hair.thickness + Math.max(0, n[1]) * 0.05;
+        }
+        if (spec.hair.style === 'curls' || spec.hair.style === 'long' || spec.hair.style === 'bob' || spec.hair.style === 'ponytail') {
+          // volume over the crown; curls get soft clumps
+          const up = Math.max(0, n[1]);
+          const clump = spec.hair.style === 'curls' || spec.hair.curly ? 0.08 * valueNoise(p[0] * 40 + 500, p[2] * 40 + p[1] * 25 + 500, 7, 3) : 0;
+          const vol = spec.hair.volume ?? 0.2;
+          return spec.hair.thickness + vol * (0.6 + up * 0.6) + clump;
         }
         // updo: volume swept up and back
         const up = Math.max(0, n[1]);
@@ -768,6 +782,10 @@ async function main() {
         const c = v3.add(headC, [0, 1.75, -0.85]);
         addEllipsoid(hairPart, c, [0.62, 0.5, 0.58], 20, 14, [[hb, 1]]);
       }
+      hairExtras(spec.hair, hairPart, {
+        headC, order, J, neckY, P0, vw, wOf, ARM,
+        bodyVerts: visibleBody.flatMap((f) => f.v),
+      });
     }
 
     // ---- eyes (MakeHuman high-poly eye proxy, fitted to this body)
@@ -817,6 +835,11 @@ async function main() {
       addTorus(part, c, rx, rz, 0.05, 0.25, 56, 8, [[hb, 1]]);
       // a small raised centre piece
       addEllipsoid(part, v3.add(c, [0, 0.16, rz + 0.02]), [0.1, 0.19, 0.05], 10, 8, [[hb, 1]]);
+    }
+
+    for (const acc of spec.accessories) {
+      if (acc === 'circlet') continue;
+      addAccessory(acc, { mkPart, parts, order, J, cube, neckY, P0 });
     }
 
     // ---------------- T-pose bake against the Mesh2Motion skeleton
@@ -1191,3 +1214,216 @@ main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
+
+// ------------------------------------------------------------------ hair extras and accessories
+
+/** Tube along a polyline (Catmull-Rom smoothed). radius(t) and weights(t, pos) per sample. */
+function addTube(part, pts, radius, w, sides = 7, samples = 10) {
+  const cr = (p0, p1, p2, p3, t) => {
+    const t2 = t * t, t3 = t2 * t;
+    return [0, 1, 2].map((k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3));
+  };
+  const ext = [pts[0], ...pts, pts[pts.length - 1]];
+  const C = [];
+  for (let i = 0; i < pts.length - 1; i++) for (let s = 0; s < samples; s++) C.push(cr(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], s / samples));
+  C.push(pts[pts.length - 1]);
+  const base = part.P.length;
+  let ref = [1, 0, 0];
+  for (let i = 0; i < C.length; i++) {
+    const t = i / (C.length - 1);
+    const d = v3.norm(v3.sub(C[Math.min(i + 1, C.length - 1)], C[Math.max(i - 1, 0)]));
+    let u = v3.cross(d, ref);
+    if (v3.len(u) < 1e-4) u = v3.cross(d, [0, 0, 1]);
+    u = v3.norm(u);
+    const vv = v3.norm(v3.cross(u, d));
+    ref = vv;
+    const r = radius(t);
+    const wt = typeof w === 'function' ? w(t, C[i]) : w;
+    for (let j = 0; j <= sides; j++) {
+      const a = (j / sides) * Math.PI * 2;
+      const n = v3.add(v3.scale(u, Math.cos(a)), v3.scale(vv, Math.sin(a)));
+      part.P.push(v3.add(C[i], v3.scale(n, r)));
+      part.N.push(n);
+      part.UV.push([j / sides, t]);
+      part.W.push(wt);
+    }
+  }
+  for (let i = 0; i < C.length - 1; i++) for (let j = 0; j < sides; j++) {
+    const a = base + i * (sides + 1) + j, b = a + sides + 1;
+    part.tris.push([a, b, a + 1], [b, b + 1, a + 1]);
+  }
+  // end caps
+  for (const [ring, flip] of [[0, true], [C.length - 1, false]]) {
+    const c = part.P.length;
+    part.P.push(C[ring]); part.N.push([0, flip ? 1 : -1, 0]); part.UV.push([0.5, ring ? 1 : 0]);
+    part.W.push(typeof w === 'function' ? w(ring ? 1 : 0, C[ring]) : w);
+    for (let j = 0; j < sides; j++) {
+      const a = base + ring * (sides + 1) + j;
+      part.tris.push(flip ? [c, a + 1, a] : [c, a, a + 1]);
+    }
+  }
+}
+
+function addCone(part, b, dir, r, h, sides, w) {
+  const d = v3.norm(dir);
+  let u = v3.norm(v3.cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  const vv = v3.cross(u, d);
+  const tip = v3.add(b, v3.scale(d, h));
+  const base = part.P.length;
+  for (let j = 0; j <= sides; j++) {
+    const a = (j / sides) * Math.PI * 2;
+    const n = v3.add(v3.scale(u, Math.cos(a)), v3.scale(vv, Math.sin(a)));
+    part.P.push(v3.add(b, v3.scale(n, r))); part.N.push(n); part.UV.push([j / sides, 0]); part.W.push(w);
+    part.P.push(tip); part.N.push(n); part.UV.push([j / sides, 1]); part.W.push(w);
+  }
+  for (let j = 0; j < sides; j++) {
+    const a = base + j * 2;
+    part.tris.push([a, a + 1, a + 2], [a + 2, a + 1, a + 3]);
+  }
+}
+
+/** Horizontal extents of a point set in a thin band at height yy. */
+function bandExtents(P, yy, tol = 0.12, filter = () => true) {
+  const band = P.filter((q, i) => Math.abs(q[1] - yy) < tol && filter(q, i));
+  if (!band.length) return null;
+  const xs = band.map((q) => q[0]), zs = band.map((q) => q[2]);
+  return { cx: (Math.max(...xs) + Math.min(...xs)) / 2, cz: (Math.max(...zs) + Math.min(...zs)) / 2, rx: (Math.max(...xs) - Math.min(...xs)) / 2, rz: (Math.max(...zs) - Math.min(...zs)) / 2, zMin: Math.min(...zs) };
+}
+
+/**
+ * Hair beyond the scalp shell: a draped "curtain" for long hair and bobs, a ponytail,
+ * locs, or a small gathered knot at the back.
+ */
+function hairExtras(H, part, ctx) {
+  const { headC, order, neckY, P0, ARM, wOf } = ctx;
+  const hb = order.indexOf('head'), nb = order.indexOf('neck_01'), sb = order.indexOf('spine_03');
+  const style = H.style;
+  const shellP = part.P.slice();
+  if (style === 'long' || style === 'bob') {
+    const yTop = headC[1] + 1.05;
+    const top = bandExtents(shellP, yTop, 0.15);
+    const yBot = style === 'bob' ? headC[1] + (H.length ?? 0.15) : neckY - (H.length ?? 2.2);
+    const rings = style === 'bob' ? 10 : 22, seg = 30;
+
+    const bodyP = ctx.bodyVerts.filter((vi) => wOf(vi, ARM) < 0.25).map((vi) => P0[vi]);
+    const base = part.P.length;
+    for (let i = 0; i <= rings; i++) {
+      const t = i / rings;
+      const yy = yTop + (yBot - yTop) * t;
+      let rx = top.rx * (1 + (style === 'bob' ? 0.12 : 0.35) * t);
+      let rz = top.rz * (1 + 0.05 * t);
+      let cz = top.cz;
+      let span = style === 'bob' ? 2.25 : 2.2 - 0.75 * Math.min(1, t * 1.6);
+      if (style === 'long' && yy < headC[1] + 0.2) {
+        // fall over the back: stay outside the neck/upper back
+        const e = bandExtents(bodyP, yy, 0.2, (q) => Math.abs(q[0]) < 1.2);
+        if (e) {
+          const backZ = e.zMin - 0.28;
+          rz = Math.max(rz, cz - backZ);
+          rx = Math.max(rx, Math.min(e.rx * 0.85, 1.6));
+        }
+      }
+      for (let j = 0; j <= seg; j++) {
+        const a = -span + (2 * span * j) / seg;
+        const wav = H.curly ? 1 + 0.06 * Math.sin(a * 11 + t * 9) + 0.04 * Math.sin(a * 5 - t * 13) : 1 + 0.015 * Math.sin(a * 17);
+        const pos = [top.cx + Math.sin(a) * rx * wav, yy, cz - Math.cos(a) * rz * wav];
+        let w;
+        if (style === 'bob' || yy > neckY + 0.9) w = [[hb, 1]];
+        else if (yy > neckY - 0.5) {
+          const k = (yy - (neckY - 0.5)) / 1.4;
+          w = [[hb, k * 0.7], [nb, 0.3], [sb, (1 - k) * 0.7]];
+        } else w = [[sb, 1]];
+        part.P.push(pos);
+        part.N.push(v3.norm([Math.sin(a), 0, -Math.cos(a)]));
+        part.UV.push([j / seg, t]);
+        part.W.push(w);
+      }
+    }
+    for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) {
+      const a = base + i * (seg + 1) + j, b = a + seg + 1;
+      part.tris.push([a, a + 1, b], [b, a + 1, b + 1]);
+    }
+    part.doubleSided = true;
+  }
+  if (style === 'ponytail') {
+    const c = headC;
+    // high ponytail from the crown, a braided tail hanging down the back
+    const e = bandExtents(shellP, c[1] + 1.4, 0.15);
+    const bz = e.cz - e.rz; // back of the hair shell
+    const pts = [[0, 1.85, bz + 0.25], [0, 1.95, bz - 0.25], [0, 1.4, bz - 0.55], [0, 0.4, bz - 0.6], [0, -0.8, bz - 0.5], [0, -2.2, bz - 0.55]].map((o) => [c[0] + o[0], c[1] + o[1], o[2]]);
+    addTube(part, pts, (t) => (0.3 * (1 - t) + 0.1) * (1 + (H.braid ? 0.28 * Math.abs(Math.sin(t * Math.PI * 9)) : 0)), (t) => (t < 0.45 ? [[hb, 1]] : [[hb, 0.6], [order.indexOf('neck_01'), 0.4]]), 10, 10);
+    addTorus(part, [c[0], c[1] + 1.9, bz - 0.05], 0.24, 0.24, 0.06, 1.2, 16, 6, [[hb, 1]]);
+  }
+  if (style === 'bunBack') {
+    const c = headC;
+    addEllipsoid(part, v3.add(c, [0, 1.05, -1.2]), [0.34, 0.32, 0.3], 14, 10, [[hb, 1]]);
+    addTube(part, [[0, 1.0, -1.3], [0, 0.5, -1.45], [0, 0.0, -1.35]].map((o) => v3.add(c, o)), (t) => 0.14 * (1 - t) + 0.05, [[hb, 1]], 8, 6);
+  }
+  if (style === 'locs') {
+    // sample roots on the scalp shell away from the face
+    const roots = [];
+    const minD = 0.32;
+    for (const q of shellP) {
+      const rel = v3.sub(q, headC);
+      if (rel[1] < 0.75) continue;
+      if (rel[2] > 0.55 && rel[1] < 1.9) continue; // keep the face clear
+      if (roots.every((r) => v3.len(v3.sub(r, q)) > minD)) roots.push(q);
+    }
+    const len = H.length ?? 2.6;
+    roots.forEach((r, k) => {
+      const rel = v3.sub(r, [headC[0], headC[1] + 1.2, headC[2] - 0.1]);
+      const out = v3.norm([rel[0], Math.max(0.1, rel[1]) * 0.6, rel[2]]);
+      const front = rel[2] > 0.3;
+      const L = (front ? 0.55 : 1) * len * (0.85 + 0.3 * hexNoise(k, 7, 11));
+      const p1 = v3.add(r, v3.scale(out, 0.35));
+      const p2 = v3.add(p1, [out[0] * 0.35, -L * 0.45, out[2] * 0.35 - (front ? 0.2 : 0)]);
+      const p3 = v3.add(p2, [out[0] * 0.15, -L * 0.55, out[2] * 0.2]);
+      addTube(part, [r, p1, p2, p3], (t) => 0.085 * (1 - 0.35 * t), [[hb, 1]], 6, 5);
+    });
+  }
+}
+
+function addAccessory(acc, ctx) {
+  const { mkPart, parts, order, J, cube, neckY } = ctx;
+  const hb = order.indexOf('head');
+  const headC = J.head.head;
+  if (acc === 'sunCrown') {
+    const part = mkPart('crown');
+    const hp = parts.find((p) => p.name === 'hair').P;
+    const yb = headC[1] + 1.45;
+    const e = bandExtents(hp, yb, 0.12);
+    const c = [e.cx, yb, e.cz];
+    const rx = e.rx + 0.03, rz = e.rz + 0.03;
+    addTorus(part, c, rx, rz, 0.06, 0.2, 56, 8, [[hb, 1]]);
+    const n = 13;
+    for (let k = 0; k < n; k++) {
+      const a = -Math.PI * 0.85 + (Math.PI * 1.7 * k) / (n - 1); // front arc (a=0 is the front)
+      const pos = [c[0] + Math.sin(a) * rx, yb + 0.04, c[2] + Math.cos(a) * rz];
+      const h = 0.35 + 0.55 * Math.pow(Math.cos(a * 0.6), 3) * (k % 2 ? 0.55 : 1);
+      const out = v3.norm([Math.sin(a) * 0.35, 1, Math.cos(a) * 0.35]);
+      addCone(part, pos, out, 0.075, h, 6, [[hb, 1]]);
+    }
+    addEllipsoid(part, [c[0], yb + 0.05, c[2] + rz + 0.04], [0.11, 0.11, 0.05], 10, 8, [[hb, 1]]);
+  }
+  if (acc === 'shades') {
+    const part = mkPart('shades');
+    const eL = cube('joint-l-eye'), eR = cube('joint-r-eye');
+    for (const e of [eL, eR]) addEllipsoid(part, v3.add(e, [Math.sign(e[0]) * 0.03, 0.02, 0.3]), [0.27, 0.17, 0.045], 16, 10, [[hb, 1]]);
+    const mid = v3.scale(v3.add(eL, eR), 0.5);
+    addTube(part, [v3.add(eL, [-0.22, 0.08, 0.31]), v3.add(mid, [0, 0.1, 0.36]), v3.add(eR, [0.22, 0.08, 0.31])], () => 0.025, [[hb, 1]], 5, 4);
+    for (const e of [eL, eR]) {
+      const s = Math.sign(e[0]);
+      addTube(part, [v3.add(e, [s * 0.29, 0.06, 0.26]), v3.add(e, [s * 0.42, 0.06, -0.1]), v3.add(e, [s * 0.44, 0.0, -0.75])], () => 0.022, [[hb, 1]], 5, 4);
+    }
+  }
+  if (acc === 'headphones') {
+    // worn around the neck: band behind the neck, cups resting on the collarbones
+    const part = mkPart('headphones');
+    const nb = order.indexOf('neck_01'), sb = order.indexOf('spine_03');
+    const n = J.neck_01.head;
+    const w = [[nb, 0.5], [sb, 0.5]];
+    const yy = neckY - 0.25;
+    addTube(part, [[0.78, yy - 0.1, n[2] + 0.3], [0.85, yy + 0.05, n[2] - 0.3], [0, yy + 0.25, n[2] - 0.85], [-0.85, yy + 0.05, n[2] - 0.3], [-0.78, yy - 0.1, n[2] + 0.3]], () => 0.07, w, 8, 8);
+    for (const s of [-1, 1]) addEllipsoid(part, [s * 0.75, yy - 0.18, n[2] + 0.42], [0.28, 0.33, 0.15], 16, 10, w);
+  }
+}

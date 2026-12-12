@@ -76,8 +76,9 @@ export class FighterRig {
     const footRear = j('footRear', shinRear, new Vector3(0, -d.shin, 0));
     this.joints = { hips, spine, chest, neck, head, uArmLead, fArmLead, handLead, uArmRear, fArmRear, handRear, thighLead, shinLead, footLead, thighRear, shinRear, footRear };
 
-    if (def.model === 'empress') this.buildEmpress(def.costumes[costume]?.colors ?? def.costumes[0].colors);
-    else this.buildPhantom(def.costumes[costume]?.colors ?? def.costumes[0].colors);
+    const c = fallbackColors(def.costumes[costume]?.colors ?? def.costumes[0].colors);
+    if (def.model === 'empress' || (def.model !== 'phantom' && def.gender === 'female')) this.buildEmpress(c);
+    else this.buildPhantom(c);
     this.setPose(this.pose);
   }
 
@@ -283,4 +284,24 @@ export class FighterRig {
     this.root.dispose(false, true);
     for (const m of this.mats.values()) m.dispose();
   }
+}
+
+/** Maps any costume palette onto the colour keys the low-detail procedural figures use. */
+function fallbackColors(c: Record<string, string>): Record<string, string> {
+  const pick = (...k: string[]) => k.map((x) => c[x]).find(Boolean);
+  const dark = '#17191F';
+  return {
+    skin: c.skin ?? '#7a4e33',
+    hair: c.hair ?? '#141010',
+    jacket: pick('jacket', 'coat', 'shirt') ?? dark,
+    shirt: pick('shirt', 'top', 'accent') ?? '#C8102E',
+    pants: pick('pants') ?? dark,
+    accent: pick('accent', 'crown', 'headphones') ?? '#C5C8D0',
+    shoe: pick('shoe', 'shoes', 'boots', 'boot') ?? '#0b0b0b',
+    boot: pick('boot', 'boots', 'shoes') ?? '#0b0b0b',
+    top: pick('top', 'shirt') ?? '#C8102E',
+    coat: pick('coat', 'jacket') ?? dark,
+    crown: pick('crown', 'accent') ?? '#D4AF37',
+    glove: pick('glove', 'gloves', 'pants') ?? dark,
+  };
 }

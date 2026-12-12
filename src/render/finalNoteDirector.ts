@@ -157,8 +157,9 @@ export class FinalNoteDirector {
     let camPos = new Vector3((wx + lx) / 2, 1.5, -4.6);
     let camTarget = new Vector3((wx + lx) / 2, 0.9, 0);
     this.spot.intensity = 0;
+    this.spot.diffuse.set(1, 0.95, 0.85);
 
-    if (model === 'phantom') {
+    if (model === 'phantom' || model === 'moon-phantom') {
       // Spotlight snaps onto the beaten opponent; he circles them, takes a bow, the light cuts out.
       this.spot.position.set(lx, 6, -0.8);
       this.spot.direction.set(0, -1, 0.13);
@@ -188,7 +189,7 @@ export class FinalNoteDirector {
         camPos = new Vector3(lx + Math.sin(orbit) * 4.2, 1.7 - seg(t, 30, 200) * 0.3, -Math.cos(orbit) * 4.2);
         camTarget = new Vector3(lx, 0.7, 0);
       }
-    } else if (model === 'empress') {
+    } else if (model === 'empress' || model === 'queen-solara') {
       // The stage rises like a throne; she sits, flicks her hand, a wall of sound rolls out; gold light floods in.
       const rise = seg(t, 20, 80) * 0.5;
       this.throne.setEnabled(true);
@@ -226,6 +227,81 @@ export class FinalNoteDirector {
           camPos = Vector3.Lerp(camPos, new Vector3((wx + lx) / 2, 1.8, -5.2), wide);
           camTarget = Vector3.Lerp(camTarget, new Vector3((wx + lx) / 2, 0.9, 0), wide);
         }
+      }
+    } else if (model === 'gravity-x') {
+      // Orbit Out: he rises into the air in a red spotlight, hangs there, then comes down in a spinning kick.
+      const up = seg(t, 40, 120) * 1.3 - seg(t, 160, 185) * 1.3;
+      A.pos = new Vector3(lx - dir * 1.1, Math.max(0, up), 0);
+      A.yaw = dir > 0 ? 0 : Math.PI;
+      A.override = t < 40 ? { clip: 'idle', t: t / 60 } : t < 160 ? { clip: 'jumpAir', t: (t - 40) / 60, fade: 0.2 } : t < 200 ? { clip: 'kickSpin', t: (t - 160) / 60, fade: 0.08 } : { clip: 'victory', t: (t - 200) / 60, fade: 0.3 };
+      this.spot.position.set(lx - dir * 1.1, 6, -0.8);
+      this.spot.direction.set(0, -1, 0.13);
+      this.spot.diffuse.set(1, 0.25, 0.3);
+      this.spot.intensity = 2.8 * seg(t, 20, 50);
+      if (!reducedMotion) {
+        const lift = seg(t, 40, 140);
+        camPos = new Vector3(lx - dir * 3.2, 0.4 + lift * 0.3, -3.4);
+        camTarget = new Vector3(lx - dir * 1.1, 0.9 + up * 0.8, 0);
+      }
+    } else if (model === 'titan-soul') {
+      // The Last Amen: he powers up in a gold glow, then one huge burst sends a wall of sound across the stage.
+      A.pos = new Vector3(lx - dir * 1.2, 0, 0);
+      A.yaw = dir > 0 ? 0 : Math.PI;
+      A.override = t < 50 ? { clip: 'idle', t: t / 60 } : t < 150 ? { clip: 'powerUp', t: (t - 50) / 60, fade: 0.2 } : t < 210 ? { clip: 'powerBurst', t: (t - 150) / 60, fade: 0.1 } : { clip: 'victory2', t: (t - 210) / 60, fade: 0.3 };
+      this.spot.position.set(lx - dir * 1.2, 6, -0.8);
+      this.spot.diffuse.set(1, 0.82, 0.4);
+      this.spot.intensity = 3 * seg(t, 30, 120);
+      for (let i = 0; i < this.waves.length; i++) {
+        const wt = (t - 165 - i * 6) / 40;
+        const on = wt > 0 && wt < 1;
+        const m = this.waves[i];
+        m.setEnabled(on);
+        if (on) {
+          m.position.set(lx - dir * (0.8 - wt * 2.5), 1.0, 0);
+          const sc = 1 + wt * (reducedMotion ? 0.6 : 3);
+          m.scaling.set(sc, sc, sc);
+        }
+      }
+      this.waveMat.alpha = t > 165 && t < 230 ? 0.7 * (1 - seg(t, 195, 230)) : 0;
+      const flood = seg(t, 170, 200);
+      dark = Math.max(0, dark - flood * 0.6);
+      if (this.saved) for (const [lt, v] of this.saved) Color3.LerpToRef(v.d, new Color3(1, 0.78, 0.4), flood * 0.6, lt.diffuse);
+      if (!reducedMotion) {
+        const shake = t > 165 && t < 190 ? Math.sin(t * 2.3) * 0.05 : 0;
+        camPos = new Vector3(lx - dir * 3.6 + shake, 0.6 + shake, -3.0);
+        camTarget = new Vector3(lx - dir * 1.2, 1.3, 0);
+      }
+    } else if (model === 'shadow-angel') {
+      // Lights Out: total darkness, violet flashes catch her in three places around her rival, then the lights return.
+      const spots = [-1.0, 0.9, -0.7];
+      const k = Math.min(2, Math.max(0, Math.floor((t - 40) / 45)));
+      const flash = t >= 40 && t < 175 && (t - 40) % 45 < 14;
+      A.visible = t < 30 || flash || t >= 200;
+      A.pos = t >= 200 ? new Vector3(lx - dir * 1.3, 0, 0) : new Vector3(lx + spots[k] * dir, 0, k === 1 ? 0.5 : -0.3);
+      A.yaw = t >= 200 ? (dir > 0 ? 0 : Math.PI) : (spots[k] > 0 ? (dir > 0 ? Math.PI : 0) : (dir > 0 ? 0 : Math.PI));
+      A.override = t >= 200 ? { clip: 'victory2', t: (t - 200) / 60, fade: 0.2 } : { clip: k === 1 ? 'kickRound' : 'kickSpin', t: ((t - 40) % 45) / 60 + 0.2, fade: 0.02 };
+      this.spot.position.set(A.pos.x, 6, -0.8);
+      this.spot.diffuse.set(0.6, 0.35, 1);
+      this.spot.intensity = flash ? 3.2 : t >= 200 ? 2.2 * seg(t, 200, 230) : 0;
+      dark = t < 30 ? dark : t < 200 ? 1 : 1 - seg(t, 200, 240) * 0.6;
+      if (!reducedMotion) {
+        camPos = new Vector3(lx, 1.6, -4.4);
+        camTarget = new Vector3(lx, 0.8, 0);
+      }
+    } else if (model === 'miss-voltage') {
+      // Blackout Remix: the lights strobe to her tempo, she dances, then a lightning heel shorts out the stage.
+      A.pos = new Vector3(lx - dir * 1.15, 0, 0);
+      A.yaw = dir > 0 ? 0 : Math.PI;
+      A.override = t < 40 ? { clip: 'idle', t: t / 60 } : t < 170 ? { clip: 'dance', t: (t - 40) / 60, fade: 0.2 } : t < 210 ? { clip: 'overhead', t: (t - 170) / 60, fade: 0.08 } : { clip: 'victory', t: (t - 210) / 60, fade: 0.3 };
+      const strobe = t >= 40 && t < 170 && Math.floor(t / (reducedMotion ? 30 : 8)) % 2 === 0;
+      this.spot.position.set(lx - dir * 1.15, 6, -0.8);
+      this.spot.diffuse.set(1, 0.25, 0.85);
+      this.spot.intensity = t < 40 ? 2.4 * seg(t, 10, 40) : t < 170 ? (strobe ? 3 : 0.6) : t < 196 ? 3.5 : 0.8 + seg(t, 230, 260) * 1.6;
+      dark = t >= 196 && t < 230 ? 1 : dark;
+      if (!reducedMotion) {
+        const push = seg(t, 40, 170);
+        camPos = new Vector3(lx - dir * (2.4 - push * 0.6), 1.3, -3.6 + push * 0.6);
+        camTarget = new Vector3(lx - dir * 1.0, 1.0, 0);
       }
     } else {
       // Generic: spotlight and a victory pose.

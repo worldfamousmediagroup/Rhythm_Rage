@@ -44,6 +44,144 @@
     "crown"
    ],
    "bytes": 2721092
+  },
+  "moon-phantom": {
+   "url": "assets/characters/moon-phantom.glb",
+   "height": 1.877,
+   "hipHeight": 1.0106,
+   "pelvisRest": [
+    0,
+    -0.00672,
+    1.01057
+   ],
+   "materials": [
+    "skin",
+    "shirt",
+    "pants",
+    "accent",
+    "gloves",
+    "jacket",
+    "boots",
+    "tails",
+    "hair",
+    "eyes",
+    "lashes"
+   ],
+   "bytes": 2747604
+  },
+  "gravity-x": {
+   "url": "assets/characters/gravity-x.glb",
+   "height": 1.817,
+   "hipHeight": 0.9575,
+   "pelvisRest": [
+    0,
+    -0.00701,
+    0.95754
+   ],
+   "materials": [
+    "skin",
+    "shirt",
+    "pants",
+    "accent",
+    "gloves",
+    "jacket",
+    "shoes",
+    "hair",
+    "eyes",
+    "lashes",
+    "headphones"
+   ],
+   "bytes": 2902308
+  },
+  "titan-soul": {
+   "url": "assets/characters/titan-soul.glb",
+   "height": 1.985,
+   "hipHeight": 1.0877,
+   "pelvisRest": [
+    0,
+    -0.00765,
+    1.08775
+   ],
+   "materials": [
+    "skin",
+    "shirt",
+    "pants",
+    "accent",
+    "coat",
+    "shoes",
+    "hair",
+    "eyes",
+    "lashes"
+   ],
+   "bytes": 2707100
+  },
+  "queen-solara": {
+   "url": "assets/characters/queen-solara.glb",
+   "height": 1.781,
+   "hipHeight": 0.9184,
+   "pelvisRest": [
+    0,
+    -0.02043,
+    0.9184
+   ],
+   "materials": [
+    "skin",
+    "top",
+    "pants",
+    "boots",
+    "coat",
+    "hair",
+    "eyes",
+    "lashes",
+    "crown"
+   ],
+   "bytes": 2800128
+  },
+  "shadow-angel": {
+   "url": "assets/characters/shadow-angel.glb",
+   "height": 1.635,
+   "hipHeight": 0.8468,
+   "pelvisRest": [
+    0,
+    -0.02022,
+    0.84675
+   ],
+   "materials": [
+    "skin",
+    "top",
+    "pants",
+    "accent",
+    "jacket",
+    "shoes",
+    "hair",
+    "eyes",
+    "lashes",
+    "shades"
+   ],
+   "bytes": 2659548
+  },
+  "miss-voltage": {
+   "url": "assets/characters/miss-voltage.glb",
+   "height": 1.789,
+   "hipHeight": 0.8966,
+   "pelvisRest": [
+    0,
+    -0.02008,
+    0.89655
+   ],
+   "materials": [
+    "skin",
+    "top",
+    "pants",
+    "accent",
+    "gloves",
+    "boots",
+    "jacket",
+    "hair",
+    "eyes",
+    "lashes"
+   ],
+   "bytes": 2740260
   }
  },
  "clips": {

@@ -1,5 +1,6 @@
 import { BattleRenderer } from '../render/battleRenderer';
 import { InputManager } from '../input/inputManager';
+import { applyBalance, loadBalance } from '../dev/balance';
 import { DEFAULT_KEYS_P1, DEFAULT_KEYS_P2, sanitizeKeyBindings, sanitizePadBindings } from '../input/bindings';
 import { audio } from '../audio/audioEngine';
 import { MatchSession, type MatchOptions } from '../game-modes/matchSession';
@@ -10,7 +11,7 @@ import { loadPersonalPack } from '../personal/personalPack';
 import type { FighterDef } from '../combat/types';
 import { RAGE_HEALTH_THRESHOLD } from '../combat/constants';
 
-export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits';
+export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits' | 'balance';
 
 type Listener = () => void;
 
@@ -140,7 +141,7 @@ export class GameApp {
 
   go(screen: Screen): void {
     this.screen = screen;
-    if (screen === 'menu' || screen === 'title' || screen === 'fighters' || screen === 'settings' || screen === 'credits') {
+    if (screen === 'menu' || screen === 'title' || screen === 'fighters' || screen === 'settings' || screen === 'credits' || screen === 'balance') {
       this.endSession();
       audio.setMood('menu');
       this.renderer?.setFighters(this.showcase[0], 0, this.showcase[1], 0);
@@ -162,6 +163,11 @@ export class GameApp {
 
   startMatch(opts: MatchOptions): void {
     this.endSession();
+    if (import.meta.env.DEV) {
+      // developer balancing overrides (never in production builds)
+      const t = loadBalance();
+      opts = { ...opts, p1: applyBalance(opts.p1, t[opts.p1.id]), p2: applyBalance(opts.p2, t[opts.p2.id]) };
+    }
     const s = new MatchSession(opts);
     s.reducedMotion = this.settings.reducedMotion;
     this.input.autoAssign(opts.mode === 'versus' ? 2 : 1);

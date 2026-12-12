@@ -48,6 +48,11 @@ export class Fighter {
   rageUsed = false;
   wins = 0;
   throwPartner = -1;
+  /** Move id of the throw being performed (normal throw, back throw or command grab). */
+  throwMoveId = '';
+  hitCount = 0;
+  lastHitFrame = -99;
+  armorUsed = false;
   readonly buffer = new InputBuffer();
   stats: FighterMatchStats = { hits: 0, maxCombo: 0, specials: 0, supers: 0, throws: 0, perfectBlocks: 0, damageDealt: 0 };
 
@@ -118,7 +123,11 @@ export class Fighter {
 
   hitbox(): WorldBox | null {
     const m = this.move;
-    if (!m || this.movePhase !== 'active' || this.moveConnected || m.kind === 'throw' || m.hitbox.w <= 0) return null;
+    if (!m || this.movePhase !== 'active' || m.kind === 'throw' || m.grab || m.hitbox.w <= 0) return null;
+    if (this.moveConnected) {
+      // multi-hit moves strike again after their interval
+      if (!m.hits || this.hitCount >= m.hits || this.moveFrame - this.lastHitFrame < (m.hitInterval ?? 4)) return null;
+    }
     return this.toWorld(m.hitbox);
   }
 
@@ -150,6 +159,10 @@ export class Fighter {
     this.rage = 0;
     this.rageUsed = false;
     this.throwPartner = -1;
+    this.throwMoveId = '';
+    this.hitCount = 0;
+    this.lastHitFrame = -99;
+    this.armorUsed = false;
     this.buffer.reset();
   }
 }

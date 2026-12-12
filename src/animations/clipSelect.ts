@@ -121,7 +121,7 @@ function chooseClip(i: AnimInput, clips: Record<string, ClipInfo>, cfg: ClipConf
 function attackClip(i: AnimInput, clips: Record<string, ClipInfo>, cfg: ClipConfig): ClipChoice {
   const m = i.move;
   if (!m) return { clip: 'idle', t: 0, fade: 0.1 };
-  const id = cfg.moves?.[m.anim] ?? DEFAULT_MOVE_CLIPS[m.anim] ?? (m.air ? 'airKick' : 'jab');
+  const id = cfg.moves?.[m.anim] ?? DEFAULT_MOVE_CLIPS[m.anim] ?? (clips[m.anim] ? m.anim : null) ?? (m.air ? 'airKick' : 'jab');
   const clip = clips[id] ? id : 'jab';
   const info = clips[clip] ?? { duration: 0.5, loop: false, hold: false };
   const f = i.moveFrame;

@@ -202,7 +202,9 @@ export class Simulation {
 
     // Throw tech while being thrown.
     if (f.state === 'thrown') {
-      if (f.stateFrame <= C.THROW_TECH_WINDOW && buf.buffered(Btn.Throw, fr, C.THROW_TECH_WINDOW)) {
+      const grabber = this.fighters[f.throwPartner];
+      const untechable = !!grabber && !!grabber.def.moves[grabber.throwMoveId]?.grab;
+      if (!untechable && f.stateFrame <= C.THROW_TECH_WINDOW && buf.buffered(Btn.Throw, fr, C.THROW_TECH_WINDOW)) {
         buf.consume(Btn.Throw);
         this.throwTech(this.fighters[f.throwPartner], f);
       }
@@ -260,7 +262,19 @@ export class Simulation {
 
     if (buf.buffered(Btn.Throw, fr)) {
       buf.consume(Btn.Throw);
-      return this.startMove(f, mv(mm.throw));
+      return this.startMove(f, mv(back && mm.throwB ? mm.throwB : mm.throw));
+    }
+
+    // Counter stances: Block + punch / kick.
+    if (buf.isHeld(Btn.Block) && (mm.counterP || mm.counterK)) {
+      if (mm.counterP && (buf.buffered(Btn.LP, fr) || buf.buffered(Btn.HP, fr))) {
+        buf.consume(Btn.LP); buf.consume(Btn.HP);
+        return this.startMove(f, mv(mm.counterP));
+      }
+      if (mm.counterK && (buf.buffered(Btn.LK, fr) || buf.buffered(Btn.HK, fr))) {
+        buf.consume(Btn.LK); buf.consume(Btn.HK);
+        return this.startMove(f, mv(mm.counterK));
+      }
     }
 
     const normal = this.readNormal(f, down, fwd);
@@ -314,15 +328,27 @@ export class Simulation {
     }
     const spec = buf.buffered(Btn.Special, fr) || buf.isHeld(Btn.Special);
     if (!spec) return null;
+    const fwd = buf.isHeld(f.facing === 1 ? Btn.Right : Btn.Left);
+    const back = buf.isHeld(f.facing === 1 ? Btn.Left : Btn.Right);
+    const pick = (base: string, b?: string, ex?: string): MoveData => {
+      if (fwd && ex) {
+        const e = f.def.moves[ex];
+        if (f.meter >= (e.meterCost ?? 0)) return e;
+      }
+      if (back && b) return f.def.moves[b];
+      return f.def.moves[base];
+    };
     if (buf.buffered(Btn.LP, fr) || buf.buffered(Btn.HP, fr)) {
-      const m = f.def.moves[mm.specialP];
+      const m = pick(mm.specialP, mm.specialPB, mm.exP);
       if (m.projectile && this.projectiles.some((p) => p.owner === f.idx && p.alive)) return null;
       buf.consume(Btn.LP); buf.consume(Btn.HP); buf.consume(Btn.Special);
       return m;
     }
     if (buf.buffered(Btn.LK, fr) || buf.buffered(Btn.HK, fr)) {
+      const m = pick(mm.specialK, mm.specialKB, mm.exK);
+      if (m.projectile && this.projectiles.some((p) => p.owner === f.idx && p.alive)) return null;
       buf.consume(Btn.LK); buf.consume(Btn.HK); buf.consume(Btn.Special);
-      return f.def.moves[mm.specialK];
+      return m;
     }
     return null;
   }
@@ -347,6 +373,9 @@ export class Simulation {
     f.move = m;
     f.moveFrame = 0;
     f.moveConnected = false;
+    f.hitCount = 0;
+    f.lastHitFrame = -99;
+    f.armorUsed = false;
     f.state = 'attack';
     f.stateFrame = 0;
     f.crouching = m.anim.startsWith('cr');
@@ -367,17 +396,18 @@ export class Simulation {
   private advance(f: Fighter): void {
     f.stateFrame++;
     const p = f.def.physics;
+    const spd = f.rage > 0 ? (f.def.rageMode?.speedMul ?? 1) : 1;
     switch (f.state) {
       case 'walkF':
-        f.x += f.facing * p.walkForward;
+        f.x += f.facing * p.walkForward * spd;
         break;
       case 'walkB':
-        f.x -= f.facing * p.walkBack;
+        f.x -= f.facing * p.walkBack * spd;
         break;
       case 'dashF':
       case 'dashB': {
         const t = f.stateFrame / p.dashFrames;
-        const speed = p.dashSpeed * (1 - t * 0.7) * (f.state === 'dashB' ? 0.85 : 1);
+        const speed = p.dashSpeed * spd * (1 - t * 0.7) * (f.state === 'dashB' ? 0.85 : 1);
         f.x += f.facing * f.dashDir * speed;
         if (f.stateFrame >= p.dashFrames) f.setState('idle');
         break;
@@ -401,6 +431,15 @@ export class Simulation {
         const m = f.move!;
         f.moveFrame++;
         if (m.advance && f.moveFrame <= m.startup + m.active) f.x += f.facing * m.advance;
+        if (m.teleport && f.moveFrame === m.startup) {
+          const o = this.fighters[1 - f.idx];
+          if (m.teleport === 'behind') {
+            const side = -Math.sign(f.x - o.x) || -f.facing;
+            f.x = Math.max(-C.STAGE_HALF_WIDTH + 0.4, Math.min(C.STAGE_HALF_WIDTH - 0.4, o.x + side * 0.95));
+            f.facing = (o.x > f.x ? 1 : -1) as 1 | -1;
+          } else f.x -= f.facing * 2.6;
+          this.events.push({ type: 'teleport', player: f.idx, x: f.x });
+        }
         if (m.projectile && f.moveFrame === m.startup + 1) {
           this.projectiles.push({
             owner: f.idx, x: f.x + f.facing * 0.8, y: f.y, vx: m.projectile.speed * f.facing,
@@ -542,13 +581,14 @@ export class Simulation {
   private resolveThrows(): void {
     const [a, b] = this.fighters;
     const ta = this.throwActive(a), tb = this.throwActive(b);
-    if (ta && tb && this.inThrowRange(a, b)) {
+    if (ta && tb && this.inThrowRange(a, b) && !a.move?.grab && !b.move?.grab) {
       this.throwTech(a, b);
       return;
     }
     for (const [att, def] of [[a, b], [b, a]] as const) {
       if (!this.throwActive(att)) continue;
       if (!this.inThrowRange(att, def) || def.throwInvulnerable) continue;
+      att.throwMoveId = att.move!.id;
       att.setState('throwing');
       att.throwPartner = def.idx;
       def.setState('thrown');
@@ -563,11 +603,13 @@ export class Simulation {
   }
 
   private throwActive(f: Fighter): boolean {
-    return f.state === 'attack' && f.move?.kind === 'throw' && f.moveFrame === f.move.startup + 1;
+    return f.state === 'attack' && (f.move?.kind === 'throw' || !!f.move?.grab) && f.moveFrame === f.move!.startup + 1;
   }
 
   private inThrowRange(a: Fighter, d: Fighter): boolean {
-    return Math.abs(a.x - d.x) <= C.THROW_RANGE && !d.airborne;
+    const m = a.move;
+    const range = m?.grab ? m.hitbox.x + m.hitbox.w / 2 + 0.36 : C.THROW_RANGE;
+    return Math.abs(a.x - d.x) <= range && !d.airborne;
   }
 
   private throwTech(a: Fighter, b: Fighter): void {
@@ -591,7 +633,7 @@ export class Simulation {
       return;
     }
     if (att.stateFrame === 20) {
-      const m = att.def.moves[att.def.moveMap.throw];
+      const m = att.def.moves[att.throwMoveId] ?? att.def.moves[att.def.moveMap.throw];
       const dmg = Math.round(m.damage * this.damageMul(att, def));
       this.dealDamage(att, def, dmg);
       att.meter = Math.min(C.METER_MAX, att.meter + m.meterGain);
@@ -599,10 +641,14 @@ export class Simulation {
       def.setState('airHit');
       def.vy = 0.13;
       def.vx = att.facing * 0.05;
+      if (m.swapSides) {
+        def.x = Math.max(-C.STAGE_HALF_WIDTH + 0.3, Math.min(C.STAGE_HALF_WIDTH - 0.3, att.x - att.facing * 0.9));
+        def.vx = -att.facing * 0.05;
+      }
       def.juggle = C.JUGGLE_LIMIT; // no juggles after a throw
       def.throwPartner = -1;
       this.freeze = 8;
-      this.events.push({ type: 'hit', attacker: att.idx, defender: def.idx, damage: dmg, counter: false, combo: 1, level: 'mid', moveId: 'throw', super: false, x: def.x, y: 1.0, onBeat: false });
+      this.events.push({ type: 'hit', attacker: att.idx, defender: def.idx, damage: dmg, counter: false, combo: 1, level: 'mid', moveId: m.id, super: false, x: def.x, y: 1.0, onBeat: false });
     }
   }
 
@@ -620,6 +666,20 @@ export class Simulation {
     const snapshot = pending.map(([, def]) => ({ def, wasAttacking: def.state === 'attack' && def.movePhase !== 'recovery' }));
     pending.forEach(([att, def, m], i) => {
       att.moveConnected = true;
+      att.hitCount++;
+      att.lastHitFrame = att.moveFrame;
+      const cm = def.move;
+      if (def.state === 'attack' && cm?.counter && def.movePhase === 'active' && cm.counter.levels.includes(m.level)) {
+        // counter: the strike is absorbed and answered
+        const fu = def.def.moves[cm.counter.followUp];
+        att.hitCount = m.hits ?? 1;
+        def.move = fu;
+        def.moveFrame = fu.startup + fu.active;
+        def.moveConnected = true;
+        this.events.push({ type: 'counter', player: def.idx, moveId: cm.id, x: def.x, y: 1.2 });
+        this.applyStrike(def, att, fu, true, def.x + def.facing * 0.6, 1.2);
+        return;
+      }
       this.applyStrike(att, def, m, snapshot[i].wasAttacking, att.x + att.facing * (m.hitbox.x + m.hitbox.w / 2), att.y + m.hitbox.y + m.hitbox.h / 2);
     });
   }
@@ -672,7 +732,15 @@ export class Simulation {
   }
 
   private damageMul(att: Fighter, def: Fighter): number {
-    return (att.rage > 0 ? C.RAGE_DAMAGE_MUL : 1) * def.def.physics.defenseMul;
+    return (att.rage > 0 ? (att.def.rageMode?.damageMul ?? C.RAGE_DAMAGE_MUL) : 1) * def.def.physics.defenseMul;
+  }
+
+  private hasArmor(f: Fighter): boolean {
+    const m = f.move;
+    if (f.state !== 'attack' || !m || f.armorUsed || f.movePhase === 'recovery') return false;
+    if (m.armor && f.moveFrame >= m.armor[0] && f.moveFrame <= m.armor[1]) return true;
+    const heavy = m.id === 'hp' || m.id === 'hk' || m.kind === 'special';
+    return f.rage > 0 && !!f.def.rageMode?.armorHeavies && heavy && f.movePhase === 'startup';
   }
 
   private dealDamage(att: Fighter, def: Fighter, dmg: number): void {
@@ -711,11 +779,23 @@ export class Simulation {
       return;
     }
 
+    // Super armour absorbs one strike (not supers, not while already in a combo).
+    if (this.hasArmor(def) && m.kind !== 'super' && def.comboHits === 0) {
+      def.armorUsed = true;
+      const dmg = Math.max(1, Math.round(m.damage * 0.6 * this.damageMul(att, def)));
+      this.dealDamage(att, def, dmg);
+      this.gainMeter(att, m.meterGain / 2);
+      this.freeze = Math.max(this.freeze, Math.max(4, m.hitstop - 2));
+      this.events.push({ type: 'armor', player: def.idx, x: hx, y: hy });
+      return;
+    }
+
     // Clean hit.
     const counter = wasAttacking;
     const n = def.comboHits;
     const minScale = m.kind === 'super' ? C.SUPER_SCALE_MIN : C.COMBO_SCALE_MIN;
-    const scale = Math.max(minScale, 1 - C.COMBO_SCALE_STEP * Math.max(0, n - 1));
+    const step = att.def.tuning?.comboScaleStep ?? C.COMBO_SCALE_STEP;
+    const scale = Math.max(minScale, 1 - step * Math.max(0, n - 1));
     const dmg = Math.max(1, Math.round(m.damage * scale * (counter ? C.COUNTER_DAMAGE_MUL : 1) * this.damageMul(att, def)));
     this.dealDamage(att, def, dmg);
     def.comboHits++;
@@ -742,7 +822,7 @@ export class Simulation {
     }
     this.applyPush(att, def, m.pushback, dir);
 
-    const gain = m.meterGain * (onBeat ? C.ON_BEAT_METER_MUL : 1) * (att.rage > 0 ? 1.5 : 1);
+    const gain = m.meterGain * (onBeat ? C.ON_BEAT_METER_MUL : 1) * (att.rage > 0 ? (att.def.rageMode?.meterMul ?? 1.5) : 1) * (att.def.tuning?.meterGainMul ?? 1);
     this.gainMeter(att, gain);
     this.gainMeter(def, m.meterGain / 2);
     this.freeze = Math.max(this.freeze, m.hitstop + (counter ? 2 : 0));

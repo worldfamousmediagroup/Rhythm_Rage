@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { app } from '../engine/gameApp';
 import { audio } from '../audio/audioEngine';
 import { useApp } from './hooks';
@@ -12,6 +12,9 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { FightersScreen } from './screens/FightersScreen';
 import { Credits } from './screens/Credits';
 import { PLAYABLE } from '../data/fighters';
+
+/** Developer-only balancing tool: not part of production builds. */
+const BalanceScreen = import.meta.env.DEV ? lazy(() => import('./screens/BalanceScreen')) : null;
 
 const TIPS = [
   'Hold BLOCK (Space) to guard. Hold DOWN + BLOCK to stop low attacks.',
@@ -88,6 +91,11 @@ export function App() {
       {screen === 'settings' && <SettingsScreen onBack={() => app.go('menu')} />}
       {screen === 'fighters' && <FightersScreen onBack={() => app.go('menu')} />}
       {screen === 'credits' && <Credits onBack={() => app.go('menu')} />}
+      {BalanceScreen && screen === 'balance' && (
+        <Suspense fallback={null}>
+          <BalanceScreen onBack={() => app.go('menu')} />
+        </Suspense>
+      )}
       {a.settings.showFps && <FpsCounter />}
     </div>
   );

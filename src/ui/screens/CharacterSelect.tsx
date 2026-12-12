@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { app } from '../../engine/gameApp';
 import { useMenuNav } from '../hooks';
 import { Portrait } from '../Portrait';
-import { ROSTER, PLAYABLE } from '../../data/fighters';
+import { ROSTER, PLAYABLE, rosterArt } from '../../data/fighters';
 import { DIFFICULTIES } from '../../ai/cpu';
 import { ARENAS } from '../../data/arenas';
 import type { FighterDef, FighterStats } from '../../combat/types';
@@ -163,7 +163,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
               data-testid={`tile-${id}`}
             >
               {id === 'random' ? <div className="random-tile">?</div> : <Portrait id={id} locked={locked} />}
-              <div className="tile-name">{id === 'random' ? 'RANDOM' : r?.name}</div>
+              <div className="tile-name">{id === 'random' ? 'RANDOM' : r?.secret ? '???' : r?.name}</div>
               {picks[0]?.id === id && <div className="pick-badge p1">P1</div>}
               {picks[1]?.id === id && <div className="pick-badge p2">{mode === 'cpu' ? 'CPU' : 'P2'}</div>}
             </div>
@@ -191,9 +191,14 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       )}
       {!showDef && hovered && !hovered.def && phase !== 'options' && phase !== 'vs' && (
         <div className="select-info">
-          <div className="info-name">{hovered.name}</div>
-          <div className="info-style">{hovered.archetype}</div>
-          <div className="info-sig">In development. Not playable in this build.</div>
+          <div className="info-name">{hovered.secret ? '???' : hovered.name}</div>
+          <div className="info-style">{hovered.secret ? 'Secret final boss' : hovered.archetype}</div>
+          {!hovered.secret && (
+            <div className="info-sig">
+              SUPER: <b>{hovered.superName}</b>
+            </div>
+          )}
+          <div className="info-sig">{hovered.secret ? 'Locked. Coming in a later build.' : 'Coming soon. Not playable until this fighter is fully built.'}</div>
         </div>
       )}
       {phase === 'options' && (
@@ -234,9 +239,10 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
 
 function SidePanel({ label, def, active, costume, side }: { label: string; def: FighterDef | null; active: boolean; costume: number; side: 'left' | 'right' }) {
   const pp = personalArt(def?.id);
+  const art = pp?.art[0] ?? rosterArt(def?.id)?.full;
   return (
     <div className={`side-panel ${side} ${active ? 'active' : ''}`}>
-      {pp?.art[0] && <img className={`side-art ${side}`} src={pp.art[0]} alt="" draggable={false} />}
+      {art && <img className={`side-art ${side}`} src={art} alt="" draggable={false} />}
       <div className="side-label">{label}</div>
       <div className="side-name">{def?.name ?? '—'}</div>
       {def && <div className="side-costume">{def.costumes[costume]?.name}</div>}
@@ -247,7 +253,7 @@ function SidePanel({ label, def, active, costume, side }: { label: string; def: 
 /** VS screen art: the personal pack's action pose when there is one, else the portrait. */
 function VsArt({ id, flip = false }: { id: string; flip?: boolean }) {
   const pp = personalArt(id);
-  const src = pp?.art[pp.art.length - 1];
+  const src = pp?.art[pp.art.length - 1] ?? rosterArt(id)?.full;
   if (!src) return <Portrait id={id} flip={flip} />;
   return <img className="portrait vs-art" src={src} alt="" draggable={false} style={flip ? { transform: 'scaleX(-1)' } : undefined} />;
 }

@@ -40,7 +40,7 @@ export interface WorldBox {
 
 export type HitLevel = 'high' | 'mid' | 'low' | 'overhead';
 
-export type MoveKind = 'normal' | 'special' | 'super' | 'throw' | 'air';
+export type MoveKind = 'normal' | 'special' | 'super' | 'throw' | 'air' | 'counter';
 
 export interface MoveData {
   id: string;
@@ -83,6 +83,24 @@ export interface MoveData {
   projectile?: ProjectileData;
   /** Air move: ends on landing. */
   air?: boolean;
+  /** Multi-hit: total hits and frames between hits (the active window must cover them). */
+  hits?: number;
+  hitInterval?: number;
+  /** Frames [from, to] with one-hit super armour (absorbs a strike, takes reduced damage, keeps going). */
+  armor?: [number, number];
+  /** Command grab: an unblockable, untechable throw performed by a special. Range = hitbox reach. */
+  grab?: boolean;
+  /** Throws: the defender lands behind the attacker. */
+  swapSides?: boolean;
+  /** Repositions the attacker on the last startup frame. */
+  teleport?: 'behind' | 'away';
+  /** Counter stance: if a strike of these levels lands during the active frames, it is absorbed and `followUp` hits back. */
+  counter?: { levels: HitLevel[]; followUp: string };
+  /** Enhanced (meter) version of a special. */
+  ex?: boolean;
+  /** Render hints: energy effect and sound cue keys. */
+  fx?: string;
+  sfx?: string;
 }
 
 export interface ProjectileData {
@@ -139,6 +157,41 @@ export interface MoveMap {
   specialP: string; // Special + punch
   specialK: string; // Special + kick
   super: string;
+  /** Back + Special + punch / kick (third and fourth specials). */
+  specialPB?: string;
+  specialKB?: string;
+  /** Forward + Special + punch / kick: enhanced specials (cost meter). */
+  exP?: string;
+  exK?: string;
+  /** Back + Throw: second throw. */
+  throwB?: string;
+  /** Block + punch / kick: counter stances. */
+  counterP?: string;
+  counterK?: string;
+}
+
+/** Per-fighter Rage Mode transformation. */
+export interface RageProfile {
+  name: string;
+  desc: string;
+  damageMul: number;
+  speedMul: number;
+  meterMul: number;
+  /** Heavy normals and specials gain one-hit armour while raging. */
+  armorHeavies?: boolean;
+}
+
+/** A documented combo route (move ids, executed with the chain / cancel rules). */
+export interface ComboRoute {
+  name: string;
+  route: string[];
+  notes?: string;
+}
+
+/** Tuning knobs the balance tool can change without touching move data. */
+export interface FighterTuning {
+  comboScaleStep?: number;
+  meterGainMul?: number;
 }
 
 export interface FighterDef {
@@ -160,6 +213,13 @@ export interface FighterDef {
   costumes: { id: string; name: string; colors: Record<string, string> }[];
   /** True when the fighter is playable in this build. */
   playable: boolean;
+  /** Signature energy colour (hex), used by effects and the HUD. */
+  energy?: string;
+  rageMode?: RageProfile;
+  finalNote?: { name: string; desc: string };
+  combos?: ComboRoute[];
+  tuning?: FighterTuning;
+  archetype?: string;
 }
 
 export type FighterStateName =
@@ -198,6 +258,9 @@ export type SimEvent =
   | { type: 'land'; player: number }
   | { type: 'dash'; player: number }
   | { type: 'special'; player: number; moveId: string; super: boolean }
+  | { type: 'armor'; player: number; x: number; y: number }
+  | { type: 'counter'; player: number; moveId: string; x: number; y: number }
+  | { type: 'teleport'; player: number; x: number }
   | { type: 'meterLevel'; player: number; level: number }
   | { type: 'roundStart'; round: number }
   | { type: 'fight' }

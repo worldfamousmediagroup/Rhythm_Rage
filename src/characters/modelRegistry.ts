@@ -59,4 +59,19 @@ export const MODEL_REGISTRY: Record<string, ModelEntry> = {
     clipConfig: { moves: { super: 'powerBurst', crownBreaker: 'overhead' }, victory: 'victory2', intro: 'sing' },
     source: MH_SOURCE,
   },
+  ...legend('moon-phantom', { moves: { hp: 'hook', super: 'kickSpin' }, victory: 'dance', intro: 'intro' }),
+  ...legend('gravity-x', { moves: { super: 'kickSpin' }, victory: 'victory', intro: 'dance' }),
+  ...legend('titan-soul', { moves: {}, victory: 'victory2', intro: 'intro' }),
+  ...legend('queen-solara', { moves: {}, victory: 'victory2', intro: 'sing' }),
+  ...legend('shadow-angel', { moves: {}, victory: 'victory', intro: 'intro' }),
+  ...legend('miss-voltage', { moves: {}, victory: 'dance', intro: 'dance' }),
 };
+
+/** R&B Legends models: every material is its own costume colour slot (slot name = material name). */
+function legend(id: string, clipConfig: ClipConfig): Record<string, ModelEntry> {
+  const g = G.characters[id];
+  if (!g) return {};
+  const fixed = new Set(['skin', 'eyes', 'lashes', 'hair']);
+  const materialSlots = Object.fromEntries(g.materials.filter((m) => !fixed.has(m)).map((m) => [m, [m]]));
+  return { [id]: { ...g, materialSlots, clipConfig, source: MH_SOURCE } };
+}

@@ -73,7 +73,7 @@ export async function loadPersonalPack(): Promise<number> {
     built.forEach(({ def, art }, i) => {
       ART.set(def.id, art);
       const baseEntry = ROSTER.find((r) => r.def?.id === PLAYABLE.find((p) => p.model === def.model)?.id);
-      ROSTER.splice(at + i, 0, { id: def.id, name: def.name, archetype: `Plays like ${baseEntry?.name ?? def.model}`, gender: baseEntry?.gender ?? 'male', def });
+      ROSTER.splice(at + i, 0, { id: def.id, name: def.name, superName: def.signature, archetype: `Plays like ${baseEntry?.name ?? def.model}`, gender: baseEntry?.gender ?? 'male', def });
       PLAYABLE.push(def);
     });
     return built.length;

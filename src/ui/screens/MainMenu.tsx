@@ -26,6 +26,7 @@ export function MainMenu({ onSelect }: { onSelect: (m: SelectMode) => void }) {
     { label: 'LEADERBOARDS', desc: 'Global rankings. Requires online services, not built yet.', ready: false },
     { label: 'SETTINGS', desc: 'Graphics, audio, gameplay, controls and controller test.', ready: true, action: () => app.go('settings') },
     { label: 'CREDITS', desc: 'Who made this, and the asset licensing summary.', ready: true, action: () => app.go('credits') },
+    ...(import.meta.env.DEV ? [{ label: 'DEV: BALANCING', desc: 'Developer-only fighter balancing (development builds only).', ready: true, action: () => app.go('balance') }] : []),
   ];
   const [i, setI] = useState(0);
   const activate = (k: number) => {

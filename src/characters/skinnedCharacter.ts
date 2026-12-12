@@ -181,6 +181,27 @@ export class SkinnedCharacter implements CharacterView {
           mat.sheen.intensity = 0.15;
           mat.sheen.color = new Color3(0.5, 0.42, 0.38);
           break;
+        case 'shades':
+          mat.albedoColor = hex ? lin(hex) : new Color3(0.01, 0.01, 0.01);
+          mat.metallic = 0.6;
+          mat.roughness = 0.08;
+          mat.clearCoat.isEnabled = true;
+          mat.clearCoat.intensity = 1;
+          break;
+        case 'headphones':
+          if (hex) mat.albedoColor = lin(hex);
+          mat.metallic = 0.1;
+          mat.roughness = 0.3;
+          mat.clearCoat.isEnabled = true;
+          mat.clearCoat.intensity = 0.5;
+          break;
+        case 'gloves':
+          if (hex) mat.albedoColor = lin(hex);
+          mat.metallic = 0;
+          mat.roughness = 0.35;
+          mat.clearCoat.isEnabled = true;
+          mat.clearCoat.intensity = 0.35;
+          break;
         case 'accent':
         case 'crown':
           if (hex) mat.albedoColor = lin(hex);
@@ -197,7 +218,7 @@ export class SkinnedCharacter implements CharacterView {
         default: {
           // fabrics
           if (hex) mat.albedoColor = lin(hex);
-          const shiny = mat.name === 'coat' || mat.name === 'top';
+          const shiny = mat.name === 'coat' || mat.name === 'top' || mat.name === 'tails';
           mat.roughness = shiny ? 0.42 : 0.72;
           mat.metallic = 0;
           mat.sheen.isEnabled = true;

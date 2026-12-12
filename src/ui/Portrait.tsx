@@ -1,4 +1,5 @@
 import { personalArt } from '../personal/personalPack';
+import { ROSTER, rosterArt } from '../data/fighters';
 
 /**
  * Stylised character portraits drawn in SVG. Original artwork for original
@@ -7,6 +8,16 @@ import { personalArt } from '../personal/personalPack';
 export function Portrait({ id, locked = false, flip = false }: { id: string; locked?: boolean; flip?: boolean }) {
   const pp = personalArt(id);
   if (pp && !locked) return <img className="portrait personal" src={pp.portrait} alt="" draggable={false} style={flip ? { transform: 'scaleX(-1)' } : undefined} />;
+  const art = rosterArt(id);
+  if (art) {
+    return (
+      <span className={`portrait-wrap ${locked ? 'locked' : ''}`}>
+        <img className="portrait" src={art.portrait} alt="" draggable={false} style={flip ? { transform: 'scaleX(-1)' } : undefined} />
+        {locked && <span className="soon">COMING SOON</span>}
+      </span>
+    );
+  }
+  const entry = ROSTER.find((r) => r.id === id);
   const t = flip ? 'translate(200,0) scale(-1,1)' : undefined;
   return (
     <svg className="portrait" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">
@@ -20,7 +31,7 @@ export function Portrait({ id, locked = false, flip = false }: { id: string; loc
       <g transform={t}>{locked ? <Silhouette /> : id === 'phantom' ? <Phantom /> : id === 'empress' ? <Empress /> : <Silhouette />}</g>
       {locked && (
         <text x="100" y="225" textAnchor="middle" fill="#C5C8D0" fontSize="16" letterSpacing="3" fontFamily="Arial" fontWeight="700">
-          LOCKED
+          {entry?.secret ? 'SECRET BOSS' : entry ? 'COMING SOON' : 'LOCKED'}
         </text>
       )}
     </svg>

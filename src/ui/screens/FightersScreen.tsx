@@ -37,12 +37,12 @@ export function FightersScreen({ onBack }: { onBack: () => void }) {
           {ROSTER.map((f, k) => (
             <div key={f.id} className={`fl-item ${k === i ? 'on' : ''} ${f.def ? '' : 'locked'}`} onClick={() => setI(k)}>
               <Portrait id={f.id} locked={!f.def} />
-              <span>{f.name}</span>
+              <span>{f.secret ? '???' : f.name}</span>
             </div>
           ))}
         </div>
         <div className="fighter-detail">
-          <div className="info-name">{r.name}</div>
+          <div className="info-name">{r.secret ? '???' : r.name}</div>
           {r.def ? (
             <>
               <div className="info-style">
@@ -59,8 +59,17 @@ export function FightersScreen({ onBack }: { onBack: () => void }) {
             </>
           ) : (
             <>
-              <div className="info-style">{r.archetype}</div>
-              <p className="bio">This original fighter is planned for the six-fighter prototype roster and is not playable in this build.</p>
+              <div className="info-style">{r.secret ? 'Secret final boss' : r.archetype}</div>
+              {!r.secret && (
+                <div className="info-sig">
+                  SUPER: <b>{r.superName}</b>
+                </div>
+              )}
+              <p className="bio">
+                {r.secret
+                  ? 'An unlockable final boss. Locked in this build.'
+                  : 'This original fighter is designed but not playable yet. Fighters unlock here once their full move set has been built and tested.'}
+              </p>
             </>
           )}
         </div>
