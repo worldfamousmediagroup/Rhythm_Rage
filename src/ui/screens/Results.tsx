@@ -33,6 +33,11 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
             {title}
           </div>
           {winner && <div className="results-sub">{winner.def.name} · THE CROWN IS YOURS</div>}
+          {winner && s.finale.performed && (
+            <div className="results-finale" data-testid="results-final-note">
+              FINISHED WITH THE FINAL NOTE
+            </div>
+          )}
           <div className="results-stats">
             <div>
               ROUNDS <b>{s.sim.fighters[0].wins} – {s.sim.fighters[1].wins}</b>

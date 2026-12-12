@@ -205,6 +205,7 @@ button { font-family: inherit; cursor: pointer; }
 .results-portrait .portrait { width: 260px; height: 320px; clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%); }
 .results-title { font-family: var(--display); font-style: italic; font-size: 72px; letter-spacing: 4px; color: var(--platinum); text-shadow: 0 0 24px var(--electric); }
 .results-sub { color: var(--gold); letter-spacing: 4px; font-size: 14px; }
+.results-finale { margin-top: 6px; display: inline-block; padding: 3px 10px; border: 1px solid var(--gold); color: var(--gold); font-size: 12px; letter-spacing: 3px; }
 .results-stats { margin: 16px 0; color: var(--silver); font-size: 14px; line-height: 1.8; letter-spacing: 1px; }
 .results-stats b { color: var(--platinum); }
 .pp { color: var(--gold); font-family: var(--display); font-size: 22px; letter-spacing: 3px; margin-top: 6px; }
@@ -245,3 +246,15 @@ button { font-family: inherit; cursor: pointer; }
 .fps { position: absolute; top: 4px; right: 8px; font: 12px monospace; color: #7fff9a; background: rgba(0,0,0,0.6); padding: 2px 6px; pointer-events: none; }
 .fatal { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--black); padding: 40px; text-align: center; }
 .screen-battle .scanlines { opacity: 0.4; }
+
+/* ---------- THE FINAL NOTE ---------- */
+.finale-prompt {
+  position: absolute; left: 50%; top: 62%; transform: translate(-50%, -50%);
+  text-align: center; pointer-events: none; animation: fpPulse 0.9s ease-in-out infinite alternate;
+}
+.finale-prompt .fp-title { font-size: 44px; letter-spacing: 0.18em; color: #D4AF37; font-weight: 800; text-shadow: 0 0 18px rgba(212,175,55,0.6), 0 2px 0 #000; }
+.finale-prompt .fp-sub { margin-top: 6px; font-size: 18px; letter-spacing: 0.25em; color: #F5F5F7; text-transform: uppercase; text-shadow: 0 2px 4px #000; }
+@keyframes fpPulse { from { opacity: 0.75; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .finale-prompt { animation: none; } }
+.hud.cinematic .hud-top, .hud.cinematic .hud-bottom, .hud.cinematic .hud-hint { opacity: 0; transition: opacity 0.4s; }
+.finale-skip { position: absolute; right: 24px; bottom: 24px; font-size: 12px; letter-spacing: 0.2em; color: rgba(245,245,247,0.6); text-transform: uppercase; }

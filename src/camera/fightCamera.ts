@@ -17,6 +17,8 @@ export class FightCamera {
   shakeEnabled = true;
   cinematic = true;
   mode: CameraMode = 'menu';
+  /** Cinematic override (Final Note): the camera glides to this framing. */
+  override: { pos: Vector3; target: Vector3 } | null = null;
 
   constructor(scene: Scene) {
     this.cam = new FreeCamera('fightCam', this.pos.clone(), scene);
@@ -68,6 +70,10 @@ export class FightCamera {
         desiredPos = Vector3.Lerp(desiredPos, zoomPos, f.strength);
         desiredTarget = Vector3.Lerp(desiredTarget, zoomTarget, f.strength);
       }
+    }
+    if (this.override) {
+      desiredPos = this.override.pos;
+      desiredTarget = this.override.target;
     }
     this.pos = Vector3.Lerp(this.pos, desiredPos, this.mode === 'battle' ? 1 - Math.exp(-dt * 9) : k);
     this.target = Vector3.Lerp(this.target, desiredTarget, this.mode === 'battle' ? 1 - Math.exp(-dt * 9) : k);

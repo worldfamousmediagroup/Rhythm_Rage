@@ -276,6 +276,21 @@
    "duration": 2.4583,
    "loop": true,
    "hold": false
+  },
+  "greet": {
+   "duration": 4.9167,
+   "loop": false,
+   "hold": true
+  },
+  "sitEnter": {
+   "duration": 1.625,
+   "loop": false,
+   "hold": true
+  },
+  "sit": {
+   "duration": 2.0417,
+   "loop": true,
+   "hold": false
   }
  },
  "animSkeleton": {
@@ -288,6 +303,6 @@
  },
  "animations": {
   "url": "assets/animations/fighter-anims.glb",
-  "bytes": 2135584
+  "bytes": 2356900
  }
 }

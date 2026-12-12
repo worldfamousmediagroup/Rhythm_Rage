@@ -6,6 +6,8 @@ import { ProceduralCharacter } from '../characters/proceduralCharacter';
 import { SkinnedCharacter } from '../characters/skinnedCharacter';
 import { MODEL_REGISTRY } from '../characters/modelRegistry';
 import { createStudioEnvironment } from './studioEnvironment';
+import { FinalNoteDirector } from './finalNoteDirector';
+import type { FinaleState } from '../game-modes/matchSession';
 import { buildUnderground, type Arena } from '../arenas/underground';
 import { FightCamera, type CameraMode } from '../camera/fightCamera';
 import { CombatEffects } from '../effects/combatEffects';
@@ -46,6 +48,7 @@ export class BattleRenderer {
   private time = 0;
   hype = 0;
   contextLost = false;
+  private finale: FinalNoteDirector;
 
   private constructor(engine: AbstractEngine, backend: RendererInfo['backend'], settings: Settings) {
     this.engine = engine;
@@ -57,6 +60,7 @@ export class BattleRenderer {
     this.scene.environmentTexture = createStudioEnvironment(this.scene);
     this.arena = buildUnderground(this.scene, settings.graphics);
     this.effects = new CombatEffects(this.scene, settings.graphics === 'low');
+    this.finale = new FinalNoteDirector(this.scene);
     this.applySettings(settings);
     engine.onContextLostObservable.add(() => (this.contextLost = true));
     engine.onContextRestoredObservable.add(() => (this.contextLost = false));
@@ -226,12 +230,16 @@ export class BattleRenderer {
   }
 
   /** Battle rendering with interpolation between the previous and current sim state. */
-  renderBattle(dt: number, sim: Simulation, alpha: number): void {
+  renderBattle(dt: number, sim: Simulation, alpha: number, finale?: FinaleState): void {
     this.time += dt;
     this.setCameraMode('battle');
     const rigs = this.rigs;
     if (!rigs) return;
     const pos: { x: number; y: number }[] = [];
+    const playing = finale?.state === 'playing';
+    if (playing && !this.finale.active) this.finale.begin([sim.fighters[0].x, sim.fighters[1].x]);
+    if (!playing && this.finale.active) this.finale.end();
+    const fn = playing ? this.finale.frame(finale!, sim.fighters[finale!.winner].def.model, this.settings.reducedMotion) : null;
     sim.fighters.forEach((f, i) => {
       const rig = rigs[i];
       const x = f.prevX + (f.x - f.prevX) * alpha;
@@ -246,17 +254,24 @@ export class BattleRenderer {
       cur += diff * Math.min(1, dt * 18);
       this.facingAngle[i] = cur;
       rig.root.rotation.y = cur;
+      const act = fn?.actors[i];
+      if (act?.pos) rig.root.position.copyFrom(act.pos);
+      if (act?.yaw !== undefined) rig.root.rotation.y = act.yaw;
+      if (act) for (const m of rig.meshes) m.isVisible = act.visible;
+      else for (const m of rig.meshes) if (!m.isVisible) m.isVisible = true;
       const a: AnimInput = {
         model: rig.def.model, state: f.state, stateFrame: f.stateFrame, move: f.move, moveFrame: f.moveFrame,
         crouching: f.crouching, vy: f.vy, time: sim.frame, lowGuard: f.buffer.isHeld(Btn.Down),
+        override: act?.override,
       };
-      rig.animate(a, dt, sim.freeze > 0 && sim.superFreezeOwner !== i ? 0 : 1);
+      rig.animate(a, dt, playing ? 1 : sim.freeze > 0 && sim.superFreezeOwner !== i ? 0 : 1);
       this.effects.aura(i, f.rage > 0 ? new Vector3(x, y, 0) : null);
     });
 
     const so = sim.superFreezeOwner;
     const focus = so >= 0 ? { x: pos[so].x, y: pos[so].y, facing: sim.fighters[so].facing, strength: Math.min(1, sim.freeze / 10) } : null;
     this.effects.dimBackground(so >= 0 ? Math.min(1, sim.freeze / 8) : 0);
+    this.camera.override = fn ? { pos: fn.camPos, target: fn.camTarget } : null;
     this.camera.update(dt, { x1: pos[0].x, y1: pos[0].y, x2: pos[1].x, y2: pos[1].y, focus, time: this.time });
     this.hype = Math.max(0.15, this.hype - dt * 0.15);
     this.arena.update(this.time, sim.beatPhase, Math.min(1, this.hype));
@@ -335,6 +350,7 @@ export class BattleRenderer {
   dispose(): void {
     this.rigs?.forEach((r) => r.dispose());
     this.effects.dispose();
+    this.finale.dispose();
     this.arena.dispose();
     this.scene.dispose();
     this.engine.dispose();

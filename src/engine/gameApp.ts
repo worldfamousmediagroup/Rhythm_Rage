@@ -93,7 +93,11 @@ export class GameApp {
       }
       this.pauseHeld = pauseDown;
       const alpha = s.tick(now);
-      r.renderBattle(s.paused ? 0 : dt, s.sim, alpha);
+      if (s.finale.state === 'playing') {
+        const press = this.input.takeAnyPress(); // drains presses made before the cinematic too
+        if (press && s.finale.frame > 30) s.skipFinale();
+      }
+      r.renderBattle(s.paused ? 0 : dt, s.sim, alpha, s.finale);
       if (s.sim.phase === 'matchOver' && !this.resultRecorded) this.recordResult();
     } else {
       r.renderShowcase(dt, this.screen === 'select' ? 'select' : 'menu');
@@ -198,7 +202,11 @@ export class GameApp {
           audio.play('guardBreak');
           break;
         case 'special':
-          if (e.moveId === 'rage') {
+          if (e.moveId === 'finalNote') {
+            audio.play('super');
+            audio.announce('The Final Note');
+            audio.setMood('victory');
+          } else if (e.moveId === 'rage') {
             audio.play('rage');
             audio.announce('Rage activated!');
             audio.setMood('rage');

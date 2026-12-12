@@ -6,6 +6,7 @@ import { Portrait } from '../Portrait';
 import { GUARD_MAX, METER_LEVEL_NAMES, METER_MAX, METER_PER_LEVEL, RAGE_HEALTH_THRESHOLD, RAGE_COST, SUPER_COST } from '../../combat/constants';
 import type { Fighter } from '../../combat/fighter';
 import { Btn } from '../../combat/types';
+import { keyLabel, PAD_LABELS, padFamily } from '../../input/bindings';
 
 const CALLOUT_MS = 1400;
 
@@ -19,7 +20,7 @@ export function Hud() {
   const callouts = s.callouts.filter((c) => now - c.t < (c.kind === 'big' ? 1600 : CALLOUT_MS));
   const training = s.opts.mode === 'training';
   return (
-    <div className="hud" data-testid="hud">
+    <div className={`hud ${s.finale.state === 'playing' ? 'cinematic' : ''}`} data-testid="hud">
       <div className="hud-top">
         <PlayerBar f={a} side="left" label="P1" />
         <div className="hud-center">
@@ -45,6 +46,13 @@ export function Hud() {
           </div>
         ))}
       </div>
+      {s.finale.state === 'offer' && s.finale.human && (
+        <div className="finale-prompt" data-testid="final-note-prompt">
+          <div className="fp-title">THE FINAL NOTE</div>
+          <div className="fp-sub">{s.opts.mode === 'versus' ? `P${s.finale.winner + 1}: ` : ''}press {superLabel(s.finale.winner)}</div>
+        </div>
+      )}
+      {s.finale.state === 'playing' && s.finale.frame > 30 && <div className="finale-skip">Press any button to skip</div>}
       {training && <TrainingPanel />}
       <div className="hud-hint">ESC / START: PAUSE</div>
     </div>
@@ -208,4 +216,14 @@ function TrainingPanel() {
       <div className="tp-keys">F1 hitboxes · F2 dummy mode · Backspace reset</div>
     </div>
   );
+}
+
+/** Human-readable label of a player's Super control on their current device. */
+function superLabel(player: number): string {
+  const dev = app.input.devices[player];
+  if (dev.kind === 'keyboard') return keyLabel(app.input.keyBindings[dev.bindings].Super[0] ?? 'KeyP');
+  const pad = navigator.getGamepads?.()[dev.index];
+  const labels = PAD_LABELS[padFamily(pad?.id ?? '')];
+  const combo = app.input.padBindings.Super[0] ?? [6];
+  return combo.map((b) => labels[b] ?? `B${b}`).join(' + ');
 }

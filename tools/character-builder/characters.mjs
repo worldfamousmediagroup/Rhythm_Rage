@@ -94,4 +94,8 @@ export const CLIPS = [
   { id: 'sing', src: 'singing', loop: true },
   { id: 'dance', src: 'dance-body-roll', loop: true },
   { id: 'intro', src: 'idle-foldarms', loop: true },
+  // Final Note cinematics
+  { id: 'greet', src: 'greeting', hold: true },
+  { id: 'sitEnter', src: 'sitting-enter', hold: true },
+  { id: 'sit', src: 'sitting-idle', loop: true },
 ];

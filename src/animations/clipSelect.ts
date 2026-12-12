@@ -45,7 +45,7 @@ export interface ClipConfig {
 const F = 60; // simulation frames per second
 
 export function selectClip(i: AnimInput, clips: Record<string, ClipInfo>, cfg: ClipConfig = {}): ClipChoice {
-  const c = chooseClip(i, clips, cfg);
+  const c = i.override && clips[i.override.clip] ? { clip: i.override.clip, t: i.override.t, fade: i.override.fade ?? 0.25 } : chooseClip(i, clips, cfg);
   const d = clips[c.clip]?.duration ?? 0;
   c.t = Math.max(0, Math.min(d, c.t));
   return c;

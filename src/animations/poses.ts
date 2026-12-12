@@ -183,6 +183,8 @@ export interface AnimInput {
   time: number;
   /** Blocking with Down held. */
   lowGuard: boolean;
+  /** Cinematics may force a specific skeletal clip (seconds into it). */
+  override?: { clip: string; t: number; fade?: number };
 }
 
 function lerpPose(a: Pose, b: Pose, t: number): Pose {
