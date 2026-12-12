@@ -19,10 +19,10 @@ export interface RosterEntry {
 export const ROSTER: RosterEntry[] = [
   { id: 'phantom', name: 'THE PHANTOM', archetype: 'Evasive dance fighter', gender: 'male', def: PHANTOM },
   { id: 'empress', name: 'THE EMPRESS', archetype: 'Powerful offense', gender: 'female', def: EMPRESS },
-  { id: 'gentleman', name: 'THE GENTLEMAN', archetype: 'Technical counterattacker', gender: 'male' },
-  { id: 'diamond', name: 'DIAMOND', archetype: 'Aggressive kickboxer', gender: 'female' },
-  { id: 'gravity', name: 'GRAVITY', archetype: 'Acrobatic martial artist', gender: 'male' },
-  { id: 'seraph', name: 'SERAPH', archetype: 'Fluid defensive fighter', gender: 'female' },
+  { id: 'flashpoint', name: 'FLASHPOINT', archetype: 'All-rounder', gender: 'female' },
+  { id: 'landslide', name: 'LANDSLIDE', archetype: 'Grappler / heavyweight', gender: 'male' },
+  { id: 'volta', name: 'VOLTA', archetype: 'Rushdown kickboxer', gender: 'female' },
+  { id: 'smokescreen', name: 'SMOKESCREEN', archetype: 'Trickster', gender: 'male' },
 ];
 
 export const PLAYABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable).map((r) => r.def!);

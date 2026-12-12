@@ -12,7 +12,7 @@ Done: project foundation, 60 Hz deterministic sim, rendering, input (keyboard + 
 6. Bundle size: switch to Babylon deep imports to cut the ~1.7 MB gzip bundle.
 
 ## Phase 5
-Four more original fighters (The Gentleman, Gravity, Diamond, Seraph), Arcade ladder with THE EXECUTIVE boss, unlockables in The Vault, developer control center (balance editor with JSON export).
+Four more original fighters (Flashpoint, Landslide, Volta, Smokescreen, from the original 24-fighter roster plan), Arcade ladder with THE EXECUTIVE boss, unlockables in The Vault, developer control center (balance editor with JSON export).
 
 ## Phase 6-7 (only after approval)
 Private test deployment, feedback, balancing; then licensing, story mode, online (rollback netcode: the sim is already deterministic and input-driven, which is the prerequisite), native engine evaluation.

@@ -49,9 +49,9 @@ function Phantom() {
       <path d="M100 120 L96 134 L104 134" fill="none" stroke="#5d3a26" strokeWidth="2" />
       <path d="M90 142 Q100 146 110 142" stroke="#3a2016" strokeWidth="3" fill="none" />
       <rect x="95" y="147" width="10" height="9" fill="#141010" />
-      <ellipse cx="100" cy="88" rx="62" ry="9" fill="#0b0b10" />
-      <path d="M66 88 L72 50 Q100 40 128 50 L134 88 Z" fill="#0b0b10" />
-      <rect x="69" y="74" width="62" height="9" fill="#C8102E" />
+      {/* close-cropped hair, trimmed beard (no hat) */}
+      <path d="M67 112 C64 80 80 70 100 70 C120 70 136 80 133 112 C128 96 118 88 100 88 C82 88 72 96 67 112 Z" fill="#141010" />
+      <path d="M70 124 C72 150 88 160 100 160 C112 160 128 150 130 124 C126 140 116 150 100 150 C84 150 74 140 70 124 Z" fill="#141010" opacity="0.85" />
       <circle cx="100" cy="178" r="3" fill="#C5C8D0" />
       <path d="M75 175 Q100 192 125 175" stroke="#C5C8D0" strokeWidth="2" fill="none" />
     </g>
@@ -75,7 +75,8 @@ function Empress() {
       <path d="M106 109 Q113 104 120 108" stroke="#1a0f0a" strokeWidth="2.5" fill="none" />
       <path d="M100 120 L97 132 L103 132" fill="none" stroke="#4e2f20" strokeWidth="2" />
       <path d="M91 141 Q100 147 109 141 Q100 143 91 141" fill="#8a1c2a" stroke="#8a1c2a" strokeWidth="2" />
-      <path d="M70 80 L76 62 L86 76 L100 56 L114 76 L124 62 L130 80 Z" fill="#D4AF37" stroke="#8a6d1d" strokeWidth="2" />
+      <path d="M64 88 Q100 76 136 88" stroke="#D4AF37" strokeWidth="5" fill="none" />
+      <ellipse cx="100" cy="80" rx="4" ry="6" fill="#D4AF37" />
       <circle cx="100" cy="72" r="4" fill="#FF3030" />
       <circle cx="70" cy="132" r="4" fill="none" stroke="#D4AF37" strokeWidth="2" />
       <circle cx="130" cy="132" r="4" fill="none" stroke="#D4AF37" strokeWidth="2" />

@@ -1,11 +1,15 @@
 import {
   AbstractEngine, Color3, DefaultRenderingPipeline, Engine, GlowLayer, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3, WebGPUEngine,
 } from '@babylonjs/core';
-import { FighterRig } from '../characters/rig';
+import type { CharacterView } from '../characters/characterView';
+import { ProceduralCharacter } from '../characters/proceduralCharacter';
+import { SkinnedCharacter } from '../characters/skinnedCharacter';
+import { MODEL_REGISTRY } from '../characters/modelRegistry';
+import { createStudioEnvironment } from './studioEnvironment';
 import { buildUnderground, type Arena } from '../arenas/underground';
 import { FightCamera, type CameraMode } from '../camera/fightCamera';
 import { CombatEffects } from '../effects/combatEffects';
-import { blendToward, sampleAnimation, type AnimInput } from '../animations/poses';
+import type { AnimInput } from '../animations/poses';
 import type { FighterDef, WorldBox } from '../combat/types';
 import type { Simulation } from '../combat/simulation';
 import type { Settings } from '../settings/settings';
@@ -26,7 +30,11 @@ export class BattleRenderer {
   readonly backend: RendererInfo['backend'];
   arena: Arena;
   effects: CombatEffects;
-  rigs: [FighterRig, FighterRig] | null = null;
+  rigs: [CharacterView, CharacterView] | null = null;
+  /** Bumped whenever the fighter pair changes, so late model loads are discarded. */
+  private rigGen = 0;
+  /** Resolves when both realistic models are in (or have failed and fallen back). */
+  modelsReady: Promise<void> = Promise.resolve();
   private rigKeys: [string, string] = ['', ''];
   private glow: GlowLayer | null = null;
   private pipeline: DefaultRenderingPipeline | null = null;
@@ -46,6 +54,7 @@ export class BattleRenderer {
     this.scene = new Scene(engine);
     this.scene.skipPointerMovePicking = true;
     this.camera = new FightCamera(this.scene);
+    this.scene.environmentTexture = createStudioEnvironment(this.scene);
     this.arena = buildUnderground(this.scene, settings.graphics);
     this.effects = new CombatEffects(this.scene, settings.graphics === 'low');
     this.applySettings(settings);
@@ -80,11 +89,19 @@ export class BattleRenderer {
 
   applySettings(s: Settings): void {
     const qualityChanged = s.graphics !== this.settings.graphics;
+    const modelsChanged = s.realisticModels !== this.settings.realisticModels;
     this.settings = s;
     this.engine.setHardwareScalingLevel(1 / Math.max(0.4, Math.min(1, s.renderScale)) / (s.graphics === 'low' ? 1.25 : 1));
     this.camera.shakeEnabled = s.cameraShake && !s.reducedMotion;
     this.camera.cinematic = s.cinematicCamera && !s.reducedMotion;
     this.effects.enabled = s.particles;
+    if (modelsChanged && this.rigs && this.lastFighters) {
+      this.rigKeys = ['', ''];
+      const [a, b, c, d] = this.lastFighters;
+      this.rigs.forEach((r) => r.dispose());
+      this.rigs = null;
+      this.setFighters(a, b, c, d);
+    }
     if (qualityChanged) {
       this.arena.dispose();
       this.arena = buildUnderground(this.scene, s.graphics);
@@ -121,16 +138,19 @@ export class BattleRenderer {
     }
   }
 
-  /** Build (or reuse) the two fighter rigs. Rigs are only rebuilt when fighter/costume changes. */
+  /** Build (or reuse) the two fighter views. Rebuilt only when fighter/costume changes. */
+  private lastFighters: [FighterDef, number, FighterDef, number] | null = null;
   setFighters(d1: FighterDef, c1: number, d2: FighterDef, c2: number): void {
+    this.lastFighters = [d1, c1, d2, c2];
     const k1 = `${d1.id}:${c1}`;
     // Mirror match: give P2 the alternate costume automatically.
     if (d1.id === d2.id && c1 === c2) c2 = (c2 + 1) % d2.costumes.length;
     const k2 = `${d2.id}:${c2}`;
     if (this.rigs && this.rigKeys[0] === k1 && this.rigKeys[1] === k2) return;
     const old = this.rigs;
-    const r1 = old && this.rigKeys[0] === k1 ? old[0] : new FighterRig(this.scene, d1, c1, 'p1');
-    const r2 = old && this.rigKeys[1] === k2 ? old[1] : new FighterRig(this.scene, d2, c2, 'p2');
+    const keep = [old && this.rigKeys[0] === k1 ? old[0] : null, old && this.rigKeys[1] === k2 ? old[1] : null];
+    const r1 = keep[0] ?? new ProceduralCharacter(this.scene, d1, c1, 'p1');
+    const r2 = keep[1] ?? new ProceduralCharacter(this.scene, d2, c2, 'p2');
     if (old) {
       if (old[0] !== r1) old[0].dispose();
       if (old[1] !== r2) old[1].dispose();
@@ -138,6 +158,29 @@ export class BattleRenderer {
     this.rigs = [r1, r2];
     this.rigKeys = [k1, k2];
     this.registerRigMeshes();
+    const gen = ++this.rigGen;
+    const loads: Promise<void>[] = [];
+    [[d1, c1], [d2, c2]].forEach(([d, c], i) => {
+      const view = this.rigs![i];
+      if (view.kind === 'skinned' || !this.settings.realisticModels || !MODEL_REGISTRY[(d as FighterDef).model]) return;
+      loads.push(
+        SkinnedCharacter.load(this.scene, d as FighterDef, c as number, i === 0 ? 'p1' : 'p2')
+          .then((sk) => {
+            if (gen !== this.rigGen || !this.rigs) {
+              sk.dispose();
+              return;
+            }
+            const prev = this.rigs[i];
+            sk.root.position.copyFrom(prev.root.position);
+            sk.root.rotation.copyFrom(prev.root.rotation);
+            prev.dispose();
+            this.rigs[i] = sk;
+            this.registerRigMeshes();
+          })
+          .catch((e) => console.warn('[render] realistic model unavailable, keeping the stylised fallback', e)),
+      );
+    });
+    this.modelsReady = Promise.all(loads).then(() => undefined);
   }
 
   private registerRigMeshes(): void {
@@ -164,12 +207,12 @@ export class BattleRenderer {
         rig.root.position.set(xs[i], 0, mode === 'select' ? 0 : 0.6);
         const ang = i === 0 ? (mode === 'select' ? -0.5 : 0) : Math.PI + (mode === 'select' ? 0.5 : 0);
         rig.root.rotation.y = ang;
+        const victory = mode === 'menu' && Math.floor(this.time / 6 + i) % 2 === 0;
         const a: AnimInput = {
-          model: rig.def.model, state: mode === 'menu' && Math.floor(this.time / 6 + i) % 2 === 0 ? 'victory' : 'idle', stateFrame: 0, move: null, moveFrame: 0,
+          model: rig.def.model, state: victory ? 'victory' : 'idle', stateFrame: Math.floor(((this.time % 6) * 60)), move: null, moveFrame: 0,
           crouching: false, vy: 0, time: this.time * 60 + i * 30, lowGuard: false,
         };
-        blendToward(rig.pose, sampleAnimation(a), 1 - Math.exp(-dt * 5));
-        rig.setPose(rig.pose);
+        rig.animate(a, dt, 0.5);
       });
     }
     this.camera.update(dt, { x1: -1, y1: 0, x2: 1, y2: 0, time: this.time });
@@ -207,11 +250,7 @@ export class BattleRenderer {
         model: rig.def.model, state: f.state, stateFrame: f.stateFrame, move: f.move, moveFrame: f.moveFrame,
         crouching: f.crouching, vy: f.vy, time: sim.frame, lowGuard: f.buffer.isHeld(Btn.Down),
       };
-      const target = sampleAnimation(a);
-      // Attacks snap faster than locomotion so strikes read clearly.
-      const rate = f.state === 'attack' ? 40 : f.state === 'hitstun' || f.state === 'blockstun' ? 30 : 16;
-      blendToward(rig.pose, target, sim.freeze > 0 && sim.superFreezeOwner !== i ? 0 : 1 - Math.exp(-dt * rate));
-      rig.setPose(rig.pose);
+      rig.animate(a, dt, sim.freeze > 0 && sim.superFreezeOwner !== i ? 0 : 1);
       this.effects.aura(i, f.rage > 0 ? new Vector3(x, y, 0) : null);
     });
 

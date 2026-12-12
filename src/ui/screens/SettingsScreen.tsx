@@ -45,6 +45,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             <Row label={`Render scale ${(s.renderScale * 100).toFixed(0)}%`}>
               <input type="range" min={0.5} max={1} step={0.05} value={s.renderScale} onChange={(e) => set({ renderScale: +e.target.value })} />
             </Row>
+            <Toggle label="Realistic fighter models (off = lightweight stylised models)" v={s.realisticModels} on={(v) => set({ realisticModels: v })} />
             <Toggle label="Bloom / neon glow" v={s.bloom} on={(v) => set({ bloom: v })} />
             <Toggle label="Particle effects" v={s.particles} on={(v) => set({ particles: v })} />
             <Toggle label="Camera shake" v={s.cameraShake} on={(v) => set({ cameraShake: v })} />

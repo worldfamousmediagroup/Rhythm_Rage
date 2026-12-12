@@ -12,7 +12,7 @@ export const PHANTOM: FighterDef = {
   gender: 'male',
   style: 'Evasive dance-based fighting',
   signature: 'Midnight Encore',
-  bio: 'Nobody has seen The Phantom arrive at a venue, and nobody has seen him leave. A ghost of the late-night club circuit, he turns every fight into a performance: gliding footwork, sudden spins, and a gloved hand that strikes before the bass drops.',
+  bio: 'Nobody has seen The Phantom arrive at a venue, and nobody has seen him leave. A ghost of the late-night club circuit, he turns every fight into a performance: gliding footwork, sudden spins, and hands that strike before the bass drops.',
   stats: { power: 5, speed: 9, defense: 5, technique: 8, agility: 9, special: 7 },
   physics: {
     maxHealth: 1000,
@@ -32,7 +32,7 @@ export const PHANTOM: FighterDef = {
       hitbox: { x: 0.85, y: 1.25, w: 0.7, h: 0.35 }, extendHurt: { x: 0.6, y: 1.2, w: 0.5, h: 0.35 }, specialCancel: true, meterGain: 10, guardDamage: 14 }),
     mv({ id: 'lk', name: 'Toe Flick', startup: 5, active: 3, recovery: 9, damage: 35, hitstun: 15, blockstun: 10, hitstop: 6,
       hitbox: { x: 0.85, y: 0.6, w: 0.6, h: 0.3 }, extendHurt: { x: 0.6, y: 0.55, w: 0.5, h: 0.3 }, chains: ['hk'], specialCancel: true, meterGain: 5 }),
-    mv({ id: 'hk', name: 'Moon Kick', startup: 10, active: 4, recovery: 20, damage: 85, hitstun: 21, blockstun: 16, hitstop: 11, level: 'high', pushback: 0.14,
+    mv({ id: 'hk', name: 'Crescent Kick', startup: 10, active: 4, recovery: 20, damage: 85, hitstun: 21, blockstun: 16, hitstop: 11, level: 'high', pushback: 0.14,
       hitbox: { x: 1.0, y: 1.2, w: 0.8, h: 0.4 }, extendHurt: { x: 0.7, y: 1.1, w: 0.6, h: 0.4 }, meterGain: 11, guardDamage: 16 }),
     mv({ id: 'crLp', name: 'Low Snap', anim: 'crLp', startup: 4, active: 2, recovery: 8, damage: 25, hitstun: 13, blockstun: 9, hitstop: 6,
       hitbox: { x: 0.7, y: 0.75, w: 0.5, h: 0.25 }, chains: ['crLp', 'crLk'], specialCancel: true, meterGain: 4 }),
@@ -42,7 +42,7 @@ export const PHANTOM: FighterDef = {
       hitbox: { x: 0.55, y: 1.2, w: 0.6, h: 1.0 }, specialCancel: true, meterGain: 10, guardDamage: 12 }),
     mv({ id: 'crHk', name: 'Floor Sweep', anim: 'crHk', startup: 9, active: 4, recovery: 24, damage: 70, hitstun: 20, blockstun: 14, hitstop: 10, level: 'low', knockdown: true,
       hitbox: { x: 1.0, y: 0.0, w: 0.9, h: 0.3 }, extendHurt: { x: 0.7, y: 0, w: 0.7, h: 0.3 }, meterGain: 10, guardDamage: 14 }),
-    mv({ id: 'fHp', name: 'Brim Drop', anim: 'overhead', startup: 18, active: 3, recovery: 15, damage: 65, hitstun: 19, blockstun: 12, hitstop: 10, level: 'overhead', advance: 0.03,
+    mv({ id: 'fHp', name: 'Curtain Drop', anim: 'overhead', startup: 18, active: 3, recovery: 15, damage: 65, hitstun: 19, blockstun: 12, hitstop: 10, level: 'overhead', advance: 0.03,
       hitbox: { x: 0.8, y: 0.9, w: 0.6, h: 0.9 }, meterGain: 10, guardDamage: 18 }),
     mv({ id: 'jLp', name: 'Air Flick', anim: 'jLp', kind: 'air', air: true, startup: 4, active: 6, recovery: 4, damage: 35, hitstun: 14, blockstun: 9, hitstop: 6, level: 'overhead',
       hitbox: { x: 0.6, y: 0.6, w: 0.55, h: 0.5 }, meterGain: 5 }),
@@ -67,8 +67,8 @@ export const PHANTOM: FighterDef = {
   ai: { aggression: 0.55, zoning: 0.2, jumpiness: 0.35 },
   model: 'phantom',
   costumes: [
-    { id: 'midnight', name: 'Midnight', colors: { jacket: '#111218', shirt: '#C8102E', pants: '#111218', accent: '#C5C8D0', hat: '#0b0b10', glove: '#F5F5F7', skin: '#8a5a3c', hair: '#141010', shoe: '#0b0b0b' } },
-    { id: 'platinum', name: 'Platinum Tour', colors: { jacket: '#C5C8D0', shirt: '#17191F', pants: '#8d9098', accent: '#D4AF37', hat: '#C5C8D0', glove: '#D4AF37', skin: '#8a5a3c', hair: '#141010', shoe: '#F5F5F7' } },
+    { id: 'midnight', name: 'Midnight', colors: { jacket: '#111218', shirt: '#C8102E', pants: '#111218', accent: '#C5C8D0', skin: '#8a5a3c', hair: '#141010', shoe: '#0b0b0b' } },
+    { id: 'platinum', name: 'Platinum Tour', colors: { jacket: '#C5C8D0', shirt: '#17191F', pants: '#8d9098', accent: '#D4AF37', skin: '#8a5a3c', hair: '#141010', shoe: '#F5F5F7' } },
   ],
   playable: true,
 };

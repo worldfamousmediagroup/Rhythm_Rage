@@ -156,9 +156,7 @@ export class FighterRig {
     const pants = this.mat('pants', c.pants, { spec: 0.25 });
     const skin = this.mat('skin', c.skin, { spec: 0.25, power: 24 });
     const accent = this.mat('accent', c.accent, { spec: 1, power: 96 });
-    const glove = this.mat('glove', c.glove, { spec: 0.8, power: 64, emissive: 0.25 });
     const shoe = this.mat('shoe', c.shoe, { spec: 1, power: 128 });
-    const hat = this.mat('hat', c.hat, { spec: 0.4 });
 
     // Torso + pelvis
     this.add(MeshBuilder.CreateCapsule('torso', { height: 0.62, radius: 0.17, tessellation: 16 }, this.scene), J.spine, jacket, new Vector3(0, 0.22, 0), undefined, new Vector3(0.78, 1, 1.32));
@@ -173,9 +171,7 @@ export class FighterRig {
       this.limb('uArm' + side, J[`uArm${side}`], d.uArm, 0.062, jacket);
       this.limb('fArm' + side, J[`fArm${side}`], d.fArm, 0.052, jacket);
       this.add(MeshBuilder.CreateCylinder('cuff' + side, { height: 0.03, diameter: 0.11 }, this.scene), J[`fArm${side}`], accent, new Vector3(0, -d.fArm + 0.04, 0));
-      const handMat = side === 'Lead' ? glove : skin;
-      this.add(MeshBuilder.CreateSphere('hand' + side, { diameter: 0.1, segments: 10 }, this.scene), J[`hand${side}`], handMat, new Vector3(0, -0.03, 0), undefined, new Vector3(1, 1.1, 0.8));
-      if (side === 'Lead') this.glowMeshes.push(this.meshes[this.meshes.length - 1] as Mesh);
+      this.add(MeshBuilder.CreateSphere('hand' + side, { diameter: 0.1, segments: 10 }, this.scene), J[`hand${side}`], skin, new Vector3(0, -0.03, 0), undefined, new Vector3(1, 1.1, 0.8));
       // Legs
       this.limb('thigh' + side, J[`thigh${side}`], d.thigh, 0.075, pants, 0.085);
       this.limb('shin' + side, J[`shin${side}`], d.shin, 0.058, pants, 0.068);
@@ -183,13 +179,9 @@ export class FighterRig {
       this.add(MeshBuilder.CreateBox('sock' + side, { width: 0.09, height: 0.03, depth: 0.09 }, this.scene), J[`foot${side}`], this.mat('sock', '#F5F5F7', { emissive: 0.3 }), new Vector3(0, 0.0, 0));
     }
     this.face(c.skin, false, { beard: c.hair, brow: c.hair });
-    // Fedora
+    // Short cropped hair (bare head; no hat)
     const H = J.head;
-    this.add(MeshBuilder.CreateCylinder('hatBrim', { height: 0.018, diameter: 0.42, tessellation: 28 }, this.scene), H, hat, new Vector3(0.01, 0.215, 0), new Vector3(0, 0, -0.12));
-    this.add(MeshBuilder.CreateCylinder('hatCrown', { height: 0.15, diameterTop: 0.2, diameterBottom: 0.25, tessellation: 24 }, this.scene), H, hat, new Vector3(0, 0.29, 0), new Vector3(0, 0, -0.12), new Vector3(1.1, 1, 0.95));
-    this.add(MeshBuilder.CreateCylinder('hatBand', { height: 0.035, diameter: 0.255, tessellation: 24 }, this.scene), H, this.mat('band', '#C8102E', { emissive: 0.15 }), new Vector3(0.003, 0.24, 0), new Vector3(0, 0, -0.12), new Vector3(1.1, 1, 0.95));
-    // Hair at the back of the neck
-    this.add(MeshBuilder.CreateSphere('hairBack', { diameter: 0.2, segments: 10 }, this.scene), H, this.mat('hair', c.hair), new Vector3(-0.05, 0.12, 0), undefined, new Vector3(0.6, 0.8, 1.0));
+    this.add(MeshBuilder.CreateSphere('hairTop', { diameter: 0.25, segments: 14 }, this.scene), H, this.mat('hair', c.hair, { spec: 0.15 }), new Vector3(-0.015, 0.135, 0), undefined, new Vector3(1.0, 0.62, 0.98));
   }
 
   // ------------------------------------------------------------ The Empress

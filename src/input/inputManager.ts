@@ -46,7 +46,8 @@ export class InputManager {
       if (isTypingTarget(e.target)) return;
       this.keys.add(e.code);
       if (!e.repeat) {
-        this.anyPress = { code: e.code, shift: e.shiftKey };
+        // a bare modifier is not a "press any key" (so Shift+Enter reaches the title screen intact)
+        if (!/^(Shift|Control|Alt|Meta)/.test(e.code)) this.anyPress = { code: e.code, shift: e.shiftKey };
         this.menuLatch.add(e.code);
         this.simLatch.add(e.code);
       }

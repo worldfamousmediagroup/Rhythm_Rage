@@ -17,6 +17,8 @@ export interface Settings {
   roundsToWin: number;
   roundSeconds: number;
   deadzone: number;
+  /** Realistic skinned fighter models (off = lightweight stylised models). */
+  realisticModels: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -36,6 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   roundsToWin: 2,
   roundSeconds: 99,
   deadzone: 0.35,
+  realisticModels: true,
 };
 
 const KEY = 'rr.settings.v1';
