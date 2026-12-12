@@ -20,7 +20,7 @@ npm run dev        # http://localhost:5173
 | `npm run dev` | Development server with hot reload |
 | `npm run build` | Type-check and build the production bundle into `dist/` |
 | `npm run preview` | Serve the production build locally |
-| `npm run test` | Unit tests (Vitest): combat engine, AI, persistence |
+| `npm run test` | Unit tests (Vitest): combat engine, AI, persistence, clip selection, Final Note, remapping |
 | `npm run test:e2e` | Browser tests (Playwright). First run `npx playwright install chromium` |
 
 ## How to play
@@ -48,6 +48,8 @@ Title screen: press any key or button. **Shift + Enter** on the title skips stra
 - **Super**: costs 2 Rhythm Meter levels (GROOVE).
 - **Rhythm Meter** (FLOW, GROOVE, PLATINUM, RAGE) fills from hits, blocks and Perfect Blocks; hits that land **on the beat** (purple pulse under the timer) earn 50% more.
 - **Rage Mode**: at 30% health or less with 1 meter level, press **Block + Super** (once per round): damage up 15%, more meter.
+- **THE FINAL NOTE**: after the K.O. that wins the match, a gold prompt appears for about two seconds. Press **Super** to perform your fighter's finishing cinematic (any button skips it). It never changes the result.
+- **Remapping**: Settings > Controls. Click a binding and press the new key or controller button; a key already in use swaps places. Bindings are saved; Reset to Defaults restores them.
 - Training: **F1** hitboxes, **F2** cycles the dummy (stand, crouch, block, low block, jump, CPU), **Backspace** resets positions.
 
 ## Architecture
@@ -60,10 +62,10 @@ src/
   input/        Keyboard + Gamepad API -> input bits. Bindings are data.
   engine/       Fixed-step loop and the GameApp controller that wires everything together.
   game-modes/   MatchSession (sim + loop + controllers), training dummy.
-  render/       Babylon.js scene: interpolated rendering of the sim, debug hitboxes.
-  characters/   Fighter rigs (current placeholders are procedural; GLB rigs plug into the same interface).
-  animations/   Pose/animation registry sampled from sim frame counters.
-  arenas/       The Underground.
+  render/       Babylon.js scene: interpolated rendering of the sim, debug hitboxes, Final Note director.
+  characters/   Fighter views: realistic skinned GLB models (default) or the stylised procedural fallback, behind one interface.
+  animations/   Clip selection from sim state (sampled from frame counters, so it stays in sync with the sim) and the fallback pose library.
+  arenas/       The Underground, The Recording Studio (procedural).
   camera/       Side-view fight camera with cinematic moments.
   effects/      Particles, projectiles, procedural textures.
   audio/        Web Audio: procedural SFX, adaptive music, announcer.
@@ -75,6 +77,15 @@ src/
 The simulation owns every gameplay decision: hitboxes/hurtboxes/pushboxes, startup/active/recovery frames, hitstun/blockstun/hitstop, combo scaling, hitstun decay, juggle limits, counter hits, chip, guard break, throws and techs, input buffering, cancels, meter, rage, rounds, timer, KOs. Rendering only reads it and interpolates between frames, so the game runs the same at 60, 144 or 240 Hz.
 
 The renderer prefers **WebGPU** and falls back to **WebGL 2** automatically (Settings > Graphics shows which one is active).
+
+## Characters
+
+The two fighters are original characters built by `tools/character-builder` from CC0 sources (the MakeHuman body, eyes and rig; the Mesh2Motion animation library). The builder writes the GLB files in `public/assets/`; the game loads them at runtime. See `docs/CHARACTER_PIPELINE.md` for how to rebuild them and how a licensed, approved model can drop in later.
+
+```bash
+bash tools/character-builder/fetch-sources.sh   # sparse-clones the CC0 sources at pinned commits (~150 MB, not committed)
+node tools/character-builder/build.mjs          # writes public/assets/characters/*.glb, animations and src/data/characterModels.generated.json
+```
 
 ## Deployment (Vercel or any static host)
 
@@ -95,8 +106,8 @@ Environment flags (`.env.example`):
 
 ## Status and limitations
 
-See `docs/ROADMAP.md` and `docs/ASSET_REQUIREMENTS.md`. In short: fighters and animations are procedural placeholders awaiting production GLB models; Arcade, Story, Online, Create a Fighter, The Vault and Leaderboards are labelled Coming Soon; THE FINAL NOTE finisher and full control remapping are next.
+See `docs/ROADMAP.md` and `docs/ASSET_REQUIREMENTS.md`. In short: two original fighters with realistic models built from CC0 parts (a step up from the prototype, still short of a hand-sculpted AAA character); two arenas; Arcade, Story, Online, Create a Fighter, The Vault and Leaderboards are labelled Coming Soon. Hardware controller testing has not been done (no physical controller in the build environment).
 
 ## Git LFS
 
-`.gitattributes` routes GLB/GLTF/FBX/KTX2/audio/PSD files through Git LFS. Run `git lfs install` before adding binary assets.
+`.gitattributes` routes GLB/GLTF/FBX/KTX2/audio/PSD files through Git LFS, **except** the runtime GLBs under `public/assets/`, which are plain git blobs so static hosts serve the real files. Run `git lfs install` before adding other binary assets.

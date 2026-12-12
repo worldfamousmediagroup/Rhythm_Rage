@@ -151,3 +151,21 @@ test('buttons can be remapped, conflicts swap, and bindings save', async ({ page
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('rr.settings.v1') || '{}').controls)).toBeNull();
   expect(errors).toEqual([]);
 });
+
+test('The Recording Studio can be picked and a match starts there', async ({ page }) => {
+  const errors = await boot(page);
+  await press(page, 'Enter');
+  await press(page, 'Enter'); // Play Now
+  await press(page, 'Enter'); // P1
+  await press(page, 'Enter'); // CPU
+  await expect(page.getByTestId('match-options')).toBeVisible();
+  await press(page, 'ArrowDown'); // difficulty -> arena
+  await press(page, 'ArrowRight'); // The Underground -> The Recording Studio
+  await expect(page.getByTestId('match-options')).toContainText('The Recording Studio');
+  await expect(page.getByTestId('match-options')).not.toContainText('COMING SOON');
+  await press(page, 'Enter'); // jump to FIGHT
+  await press(page, 'Enter'); // FIGHT
+  await expect(page.getByTestId('hud')).toBeVisible({ timeout: 30_000 });
+  expect(await page.evaluate(() => (window as any).__rr.renderer.arena.id)).toBe('studio');
+  expect(errors).toEqual([]);
+});

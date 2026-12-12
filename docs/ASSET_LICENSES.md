@@ -8,24 +8,29 @@ Every asset in the playable build is listed here. Update this file **before** ad
 |---|---|---|---|---|---|---|---|---|
 | Babylon.js (`@babylonjs/core` 9.39.0) | Babylon.js team / Microsoft | https://github.com/BabylonJS/Babylon.js | Apache-2.0 | Yes | Keep license notice | Yes | Free | None beyond Apache-2.0 |
 | React / React DOM 19.2.0 | Meta | https://github.com/facebook/react | MIT | Yes | Keep license notice | Yes | Free | None |
+| `@babylonjs/loaders` 9.39.0 (glTF loader) | Babylon.js team / Microsoft | https://github.com/BabylonJS/Babylon.js | Apache-2.0 | Yes | Keep license notice | Yes | Free | None beyond Apache-2.0 |
 
-Dev-only tools (not shipped): Vite (MIT), TypeScript (Apache-2.0), Vitest (MIT), Playwright (Apache-2.0), @vitejs/plugin-react (MIT).
+Dev-only tools (not shipped): Vite (MIT), TypeScript (Apache-2.0), Vitest (MIT), Playwright (Apache-2.0), @vitejs/plugin-react (MIT). Character builder only (`tools/character-builder`): @gltf-transform/core and /extensions 4.5.1 (MIT), meshoptimizer 1.3.0 (MIT), jpeg-js 0.4.4 (BSD-3-Clause), pngjs 7.0.0 (MIT).
 
 ## Art, audio and characters
 
 | Asset | Creator | Source | License | Notes |
 |---|---|---|---|---|
-| The Phantom 3D model (procedural rig) | Project (generated in code, `src/characters/rig.ts`) | Original | Owned by project | Placeholder quality; to be replaced by a production GLB |
-| The Empress 3D model (procedural rig) | Project (generated in code) | Original | Owned by project | Placeholder quality; to be replaced by a production GLB |
-| Fighter animations (pose library) | Project (`src/animations/poses.ts`) | Original | Owned by project | Procedural keyframes; production mocap/keyframe GLB animations planned |
+| The Phantom and The Empress realistic models (`public/assets/characters/*.glb`) | Project, built by `tools/character-builder` | Derived from the MakeHuman base mesh, macro/face/breast targets, eye mesh and game-engine rig (see the two rows below), with original body shaping, outfits, hair, skin and hair textures | Owned by project; source parts CC0 | Original fictional characters. Not modelled on, or fitted to, any real person |
+| MakeHuman base mesh (hm08), shape targets, game-engine rig + weights, vertex groups, UV layers | MakeHuman / MPFB2 contributors | https://github.com/makehumancommunity/mpfb2 @ `0bf1118c5918b60c6f86c7ad7f05fa3cf1012613` | CC0 1.0 (stated in each file header: "explicitly released as CC0 in september 2020") | Commercial use, modification and redistribution allowed; no attribution required (credited anyway) |
+| MakeHuman high-poly eyes (mesh, clothes fitting, brown iris texture) | MakeHuman contributors | https://github.com/makehumancommunity/makehuman @ `a8bc2d54ff0ac92e78ff71431b1023eda42bf482` | CC0 1.0 | As above |
+| Fighter animation library (`public/assets/animations/fighter-anims.glb`, 43 clips) | Mesh2Motion (Scott Petrovic and contributors), retargeted and trimmed by the project | https://github.com/scottpetrovic/mesh2motion-app @ `342da14956893dab0d2a4687588c2ce09f423e01` (`static/animations`, `static/assets/human/model.glb` skeleton only) | Art assets CC0 1.0 (README "Licenses" section and `LICENSE-CC0.MD`); app code MIT, not used | The repository's other sample characters (psx-*, sintel, sophia) were **not** used because their per-file licences are not stated |
+| Stylised fallback models and pose library (`src/characters/rig.ts`, `src/animations/poses.ts`) | Project | Original | Owned by project | Used when "Realistic fighter models" is off or a model fails to load |
+| The Final Note props (rose, throne, sound rings) | Project (`src/render/finalNoteDirector.ts`) | Original | Owned by project | Procedural geometry |
 | The Underground arena | Project (`src/arenas/underground.ts`) | Original | Owned by project | Procedural geometry and textures |
+| The Recording Studio arena | Project (`src/arenas/recordingStudio.ts`) | Original | Owned by project | Procedural geometry and textures; award records carry no real titles, artists or label marks |
 | Character portraits (SVG) | Project (`src/ui/Portrait.tsx`) | Original | Owned by project | Stylised placeholders |
 | RHYTHM & RAGE logo (SVG) | Project (`src/ui/Logo.tsx`) | Original | Owned by project | Uses system fonts (Impact / Arial Black) for rendering only; no font files are bundled |
 | Soundtrack | Project (`src/audio/audioEngine.ts`) | Original, synthesised live | Owned by project | Original chord progression and drum programming; no samples |
 | Sound effects | Project (synthesised live) | Original | Owned by project | No recorded samples |
 | Announcer voice | User's operating-system speech voice via the Web Speech API | Browser/OS | Provided by the user's OS | Optional, off-switch in Settings. Not bundled, not cloned from anyone. Replace with a licensed voice actor before release |
 
-**External binary assets currently in the repository: none.**
+**External binary assets in the repository:** only the three GLB files above, generated by the project's own builder from the CC0 sources listed. The sources themselves are not committed; `tools/character-builder/fetch-sources.sh` downloads them at the pinned commits. The GLBs are committed as plain git blobs (not Git LFS) so static hosting serves them directly.
 
 ## Talent licensing
 
