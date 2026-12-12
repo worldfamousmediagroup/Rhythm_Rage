@@ -122,3 +122,32 @@ test('training mode shows the training tools', async ({ page }) => {
   await expect(page.getByTestId('timer')).toHaveText('∞');
   expect(errors).toEqual([]);
 });
+
+test('buttons can be remapped, conflicts swap, and bindings save', async ({ page }) => {
+  const errors = await boot(page);
+  await press(page, 'Enter');
+  await page.getByTestId('menu-settings').click();
+  await page.getByRole('button', { name: 'CONTROLS', exact: true }).click();
+  const lp = page.getByTestId('bind-p1-LP');
+  await expect(lp).toHaveText('J');
+  await lp.click();
+  await expect(lp).toHaveText(/PRESS A KEY/);
+  await page.keyboard.press('KeyK'); // already Heavy Punch: swaps
+  await expect(lp).toHaveText('K');
+  await expect(page.getByTestId('bind-p1-HP')).toHaveText('J');
+  await expect(page.getByTestId('remap-msg')).toContainText('Heavy Punch took its old key');
+  // still on the Controls tab: the captured key did not navigate the menu
+  await expect(page.getByTestId('controls')).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('rr.settings.v1') || '{}').controls.keys[0].LP);
+  expect(saved).toEqual(['KeyK']);
+  expect(await page.evaluate(() => (window as unknown as { __rr: { input: { keyBindings: Record<string, string[]>[] } } }).__rr.input.keyBindings[0].LP)).toEqual(['KeyK']);
+  // Escape cancels a pending capture without leaving Settings
+  await page.getByTestId('bind-p1-LK').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('bind-p1-LK')).toHaveText('L');
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await page.getByTestId('bind-reset').click();
+  await expect(lp).toHaveText('J');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('rr.settings.v1') || '{}').controls)).toBeNull();
+  expect(errors).toEqual([]);
+});

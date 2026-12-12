@@ -1,5 +1,6 @@
 import { BattleRenderer } from '../render/battleRenderer';
 import { InputManager } from '../input/inputManager';
+import { DEFAULT_KEYS_P1, DEFAULT_KEYS_P2, sanitizeKeyBindings, sanitizePadBindings } from '../input/bindings';
 import { audio } from '../audio/audioEngine';
 import { MatchSession, type MatchOptions } from '../game-modes/matchSession';
 import { loadSettings, saveSettings, type Settings } from '../settings/settings';
@@ -43,6 +44,7 @@ export class GameApp {
     onProgress(0.1, 'Starting graphics engine');
     this.input.attach();
     this.input.deadzone = this.settings.deadzone;
+    this.applyBindings();
     this.applyAudioSettings();
     this.renderer = await BattleRenderer.create(canvas, this.settings);
     onProgress(0.55, 'Building The Underground');
@@ -108,6 +110,20 @@ export class GameApp {
     audio.volumes = { ...this.settings.volume };
     audio.announcerVoice = this.settings.announcerVoice;
     audio.applyVolumes();
+  }
+
+  /** Loads saved (validated) bindings into the input manager. */
+  applyBindings(): void {
+    const c = this.settings.controls;
+    this.input.keyBindings = [sanitizeKeyBindings(c?.keys?.[0], DEFAULT_KEYS_P1), sanitizeKeyBindings(c?.keys?.[1], DEFAULT_KEYS_P2)];
+    this.input.padBindings = sanitizePadBindings(c?.pad);
+  }
+
+  /** Saves the input manager's current bindings (null resets to defaults). */
+  saveBindings(reset = false): void {
+    this.updateSettings({ controls: reset ? null : { keys: [this.input.keyBindings[0], this.input.keyBindings[1]], pad: this.input.padBindings } });
+    this.applyBindings();
+    this.emit();
   }
 
   updateSettings(patch: Partial<Settings>): void {

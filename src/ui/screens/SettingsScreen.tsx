@@ -13,11 +13,15 @@ const TABS = ['GRAPHICS', 'AUDIO', 'GAMEPLAY', 'CONTROLS', 'CONTROLLER TEST', 'S
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const a = useApp();
   const [tab, setTab] = useState(0);
-  useMenuNav({
-    left: () => setTab((t) => (t + TABS.length - 1) % TABS.length),
-    right: () => setTab((t) => (t + 1) % TABS.length),
-    back: onBack,
-  });
+  const [capturing, setCapturing] = useState(false);
+  useMenuNav(
+    {
+      left: () => setTab((t) => (t + TABS.length - 1) % TABS.length),
+      right: () => setTab((t) => (t + 1) % TABS.length),
+      back: onBack,
+    },
+    !capturing,
+  );
   const s = a.settings;
   const set = app.updateSettings.bind(app);
   return (
@@ -95,11 +99,10 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         )}
         {TABS[tab] === 'CONTROLS' && (
           <div className="form">
-            <ControlsCard />
+            <ControlsCard onCapture={setCapturing} />
             <Row label={`Stick deadzone ${(s.deadzone * 100).toFixed(0)}%`}>
               <input type="range" min={0.1} max={0.7} step={0.05} value={s.deadzone} onChange={(e) => set({ deadzone: +e.target.value })} />
             </Row>
-            <div className="hint">Full button remapping is planned for the next milestone; the bindings are already data-driven (src/input/bindings.ts).</div>
           </div>
         )}
         {TABS[tab] === 'CONTROLLER TEST' && <PadTest />}

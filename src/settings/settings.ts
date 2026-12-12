@@ -19,6 +19,8 @@ export interface Settings {
   deadzone: number;
   /** Realistic skinned fighter models (off = lightweight stylised models). */
   realisticModels: boolean;
+  /** Custom bindings saved from the remap screen (null = defaults). Validated on load by the input layer. */
+  controls: { keys: [unknown, unknown]; pad: unknown } | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   roundSeconds: 99,
   deadzone: 0.35,
   realisticModels: true,
+  controls: null,
 };
 
 const KEY = 'rr.settings.v1';
