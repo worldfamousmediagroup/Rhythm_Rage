@@ -89,6 +89,7 @@ export class GameApp {
     this.frameMs = now - this.lastFrame;
     this.lastFrame = now;
     const r = this.renderer!;
+    if (this.screen !== 'battle' || !this.session) this.input.pausePressed(); // drain menu Escape taps
     if (this.screen === 'battle' && this.session) {
       const s = this.session;
       const pauseDown = this.input.pausePressed();

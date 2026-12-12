@@ -14,3 +14,4 @@ tools/character-builder/.cache/
 # Personal, local-only character art (never commit or deploy)
 personal-pack/
 *.personal-pack.zip
+*.builder.glb

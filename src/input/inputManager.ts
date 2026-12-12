@@ -20,6 +20,8 @@ export class InputManager {
   /** Keys pressed since the last menu poll / sim step (so very short taps are never lost). */
   private menuLatch = new Set<string>();
   private simLatch = new Set<string>();
+  /** Escape tapped since the last pause poll (a tap shorter than one frame must still pause). */
+  private pauseTap = false;
   private anyPress: { code: string; shift: boolean } | null = null;
 
   /** Any key / pointer press since the last call (title screen "press any button"). */
@@ -50,6 +52,7 @@ export class InputManager {
         if (!/^(Shift|Control|Alt|Meta)/.test(e.code)) this.anyPress = { code: e.code, shift: e.shiftKey };
         this.menuLatch.add(e.code);
         this.simLatch.add(e.code);
+        if (e.code === 'Escape') this.pauseTap = true;
       }
       // Keep the page from scrolling during play.
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -155,7 +158,9 @@ export class InputManager {
 
   /** Pause button pressed on any device (edge-triggered by the caller). */
   pausePressed(): boolean {
-    if (this.keys.has('Escape')) return true;
+    const tap = this.pauseTap;
+    this.pauseTap = false;
+    if (tap || this.keys.has('Escape')) return true;
     return this.pads().some((p) => p.buttons[9]);
   }
 
@@ -210,6 +215,7 @@ export class InputManager {
     this.keys.clear();
     this.menuLatch.clear();
     this.simLatch.clear();
+    this.pauseTap = false;
   }
 }
 

@@ -25,8 +25,8 @@ async function startCpuMatch(page: Page) {
   await expect(page.getByTestId('main-menu')).toBeVisible();
   await press(page, 'Enter'); // Play Now
   await expect(page.getByTestId('character-select')).toBeVisible();
-  await press(page, 'Enter'); // P1 = Phantom
-  await press(page, 'Enter'); // CPU = Empress
+  await press(page, 'Enter', 1500); // P1 = Moon Phantom
+  await press(page, 'Enter', 1500); // CPU = Gravity X
   await expect(page.getByTestId('match-options')).toBeVisible();
   await press(page, 'Enter'); // jump to FIGHT
   await press(page, 'Enter'); // FIGHT
@@ -52,6 +52,9 @@ test('loads, shows the title and main menu without errors', async ({ page }) => 
 });
 
 test('character select -> match -> keyboard input -> KO -> results -> rematch', async ({ page }) => {
+  // Software rendering runs the 3D fighters at a few frames per second, and the K.O. slow-motion plus the
+  // Final Note offer window are counted in frames, so this test needs more time than the default.
+  test.setTimeout(420_000);
   const errors = await boot(page);
   await startCpuMatch(page);
   await expect.poll(async () => (await sim(page))?.phase, { timeout: 60_000 }).toBe('fight');
@@ -85,7 +88,7 @@ test('character select -> match -> keyboard input -> KO -> results -> rematch', 
       { timeout: 90_000, intervals: [400] },
     )
     .not.toBe('fight');
-  await expect(page.getByTestId('results')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('results')).toBeVisible({ timeout: 200_000 });
   await expect(page.getByTestId('results-title')).toHaveText('YOU WIN');
 
   // Rematch resets the simulation without leaving the battle.
@@ -114,10 +117,11 @@ test('training mode shows the training tools', async ({ page }) => {
   await press(page, 'Enter');
   await page.getByTestId('menu-training-mode').click();
   await expect(page.getByTestId('character-select')).toBeVisible();
-  await press(page, 'Enter');
-  await press(page, 'Enter');
-  await press(page, 'Enter');
-  await press(page, 'Enter');
+  await press(page, 'Enter', 1500); // P1
+  await press(page, 'Enter', 1500); // dummy
+  await expect(page.getByTestId('match-options')).toBeVisible();
+  await press(page, 'Enter'); // jump to FIGHT
+  await press(page, 'Enter'); // FIGHT
   await expect(page.getByTestId('training-panel')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('timer')).toHaveText('∞');
   expect(errors).toEqual([]);
@@ -155,9 +159,11 @@ test('buttons can be remapped, conflicts swap, and bindings save', async ({ page
 test('The Recording Studio can be picked and a match starts there', async ({ page }) => {
   const errors = await boot(page);
   await press(page, 'Enter');
+  await expect(page.getByTestId('main-menu')).toBeVisible();
   await press(page, 'Enter'); // Play Now
-  await press(page, 'Enter'); // P1
-  await press(page, 'Enter'); // CPU
+  await expect(page.getByTestId('character-select')).toBeVisible();
+  await press(page, 'Enter', 1500); // P1
+  await press(page, 'Enter', 1500); // CPU
   await expect(page.getByTestId('match-options')).toBeVisible();
   await press(page, 'ArrowDown'); // difficulty -> arena
   await press(page, 'ArrowRight'); // The Underground -> The Recording Studio

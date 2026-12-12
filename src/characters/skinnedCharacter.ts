@@ -181,6 +181,14 @@ export class SkinnedCharacter implements CharacterView {
           mat.sheen.intensity = 0.15;
           mat.sheen.color = new Color3(0.5, 0.42, 0.38);
           break;
+        case 'model':
+        case 'model2':
+        case 'model3':
+          // imported, fully textured model: keep its own colours; a costume may tint it
+          if (hex) mat.albedoColor = lin(hex);
+          mat.roughness = Math.min(mat.roughness ?? 0.75, 0.75);
+          mat.environmentIntensity = 0.4;
+          break;
         case 'shades':
           mat.albedoColor = hex ? lin(hex) : new Color3(0.01, 0.01, 0.01);
           mat.metallic = 0.6;
