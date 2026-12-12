@@ -18,3 +18,6 @@ personal-pack/
 
 # Owner-supplied fight beats: kept out of the public repo until approved
 public/assets/music/fight/*.mp3
+# Owner-supplied arena paintings: kept out of the public repo until approved
+public/assets/arenas/*.jpg
+src/data/backdropArenas.json

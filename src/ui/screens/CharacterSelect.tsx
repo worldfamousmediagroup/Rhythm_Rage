@@ -4,7 +4,7 @@ import { useMenuNav } from '../hooks';
 import { Portrait } from '../Portrait';
 import { ROSTER, PLAYABLE, rosterArt } from '../../data/fighters';
 import { DIFFICULTIES } from '../../ai/cpu';
-import { ARENAS } from '../../data/arenas';
+import { ARENAS, RANDOM_ARENA, resolveArena } from '../../data/arenas';
 import type { FighterDef, FighterStats } from '../../combat/types';
 import { audio } from '../../audio/audioEngine';
 import { personalArt } from '../../personal/personalPack';
@@ -19,6 +19,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   const [costumes, setCostumes] = useState<[number, number]>([0, 0]);
   const [diff, setDiff] = useState(app.settings.difficulty);
   const [arena, setArena] = useState(0);
+  const [chosenArena, setChosenArena] = useState<string | null>(null);
   const [optRow, setOptRow] = useState(0);
   const who = phase === 'p1' ? 0 : 1;
 
@@ -38,7 +39,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
 
   // Show the highlighted stage behind the select screen (only stages that exist).
   useEffect(() => {
-    if (ARENAS[arena].playable) app.previewArena(ARENAS[arena].id);
+    if (ARENAS[arena].playable && ARENAS[arena].id !== RANDOM_ARENA) app.previewArena(ARENAS[arena].id);
   }, [arena]);
 
   const pick = () => {
@@ -68,6 +69,8 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   };
 
   const start = () => {
+    const arenaId = resolveArena(ARENAS[arena].id);
+    setChosenArena(arenaId);
     setPhase('vs');
     setTimeout(() => {
       app.updateSettings({ difficulty: diff });
@@ -80,7 +83,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
         roundsToWin: app.settings.roundsToWin,
         roundSeconds: app.settings.roundSeconds,
         seed: Math.floor(Math.random() * 1e9),
-        arena: ARENAS[arena].id,
+        arena: arenaId,
       });
     }, 1700);
   };
@@ -229,7 +232,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
             <VsArt id={picks[1].id} flip />
             <div className="vs-name">{picks[1].name}</div>
           </div>
-          <div className="vs-arena">{ARENAS[arena].name.toUpperCase()}</div>
+          <div className="vs-arena">{(ARENAS.find((a) => a.id === chosenArena) ?? ARENAS[arena]).name.toUpperCase()}</div>
         </div>
       )}
       <div className="hint select-hint">Arrows / D-pad to move · Enter / J / Cross to confirm · Esc / K / Circle to go back</div>
