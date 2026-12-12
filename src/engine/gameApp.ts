@@ -183,6 +183,7 @@ export class GameApp {
     this.renderer!.showHitboxes = false;
     this.screen = 'battle';
     audio.setMood('fight');
+    audio.startFightTrack();
     audio.resync();
     this.emit();
   }
@@ -193,7 +194,7 @@ export class GameApp {
       switch (e.type) {
         case 'hit': {
           const heavy = e.damage >= 70;
-          audio.play(e.super ? 'impact' : heavy ? 'hitHeavy' : 'hitLight', Math.min(1.2, 0.6 + e.damage / 150));
+          audio.play(e.super ? 'impact' : heavy ? 'hitHeavy' : 'hitLight', Math.min(1.2, 0.6 + e.damage / 150), e.x);
           if (e.counter) audio.play('counter');
           r().onHit(e.x, e.y, e.super ? 'super' : e.counter ? 'counter' : heavy ? 'heavy' : 'hit', e.damage);
           this.input.vibrate(e.defender as 0 | 1, heavy ? 0.9 : 0.4, heavy ? 180 : 80);
@@ -201,7 +202,7 @@ export class GameApp {
           break;
         }
         case 'block':
-          audio.play(e.perfect ? 'perfect' : 'block');
+          audio.play(e.perfect ? 'perfect' : 'block', 1, e.x);
           r().onHit(e.x, e.y, e.perfect ? 'perfect' : 'block', 0);
           break;
         case 'whiff':
@@ -211,11 +212,11 @@ export class GameApp {
           audio.play('jump');
           break;
         case 'land':
-          audio.play('land');
+          audio.play('land', 0.6, s.sim.fighters[e.player].x);
           r().onLand(s.sim.fighters[e.player].x);
           break;
         case 'knockdown':
-          audio.play('land');
+          audio.play('land', 2.2, s.sim.fighters[e.player].x);
           r().onLand(s.sim.fighters[e.player].x);
           r().camera.shake(0.05);
           break;
@@ -329,6 +330,7 @@ export class GameApp {
     this.lastResult = null;
     audio.resume();
     audio.setMood('fight');
+    audio.startFightTrack();
     this.emit();
   }
 

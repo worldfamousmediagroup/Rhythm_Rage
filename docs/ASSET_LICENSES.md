@@ -27,7 +27,8 @@ Dev-only tools (not shipped): Vite (MIT), TypeScript (Apache-2.0), Vitest (MIT),
 | The Recording Studio arena | Project (`src/arenas/recordingStudio.ts`) | Original | Owned by project | Procedural geometry and textures; award records carry no real titles, artists or label marks |
 | Character portraits (SVG) | Project (`src/ui/Portrait.tsx`) | Original | Owned by project | Stylised placeholders |
 | RHYTHM & RAGE logo (SVG) | Project (`src/ui/Logo.tsx`) | Original | Owned by project | Uses system fonts (Impact / Arial Black) for rendering only; no font files are bundled |
-| Soundtrack | Project (`src/audio/audioEngine.ts`) | Original, synthesised live | Owned by project | Original chord progression and drum programming; no samples |
+| Menu / fallback music | Project (`src/audio/audioEngine.ts`) | Original, synthesised live | Owned by project | Original chord progression and drum programming; no samples |
+| Fight beats (14 tracks, `src/data/fightMusic.json`, `public/assets/music/fight/*.mp3`) | Supplied by the project owner (Jay), 2026-12-12 | Owner's own compositions; converted from WAV to 112 kbps MP3 | Owned by the project owner, who confirmed "i own the beats" | One random beat per fight. The MP3 files are kept out of this public repository (git-ignored) until the owner approves publishing them; they ship only in the private playable build |
 | Sound effects | Project (synthesised live) | Original | Owned by project | No recorded samples |
 | Announcer voice | User's operating-system speech voice via the Web Speech API | Browser/OS | Provided by the user's OS | Optional, off-switch in Settings. Not bundled, not cloned from anyone. Replace with a licensed voice actor before release |
 

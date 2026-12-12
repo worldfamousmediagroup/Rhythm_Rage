@@ -1,9 +1,27 @@
-import { BPM } from '../combat/constants';
+import { BPM, STAGE_HALF_WIDTH } from '../combat/constants';
+import { IMPACT_VARIANTS, renderImpact, type ImpactKind } from './impactSynth';
+import fightMusic from '../data/fightMusic.json';
+
+export interface FightTrack { id: string; title: string; file: string }
+export const FIGHT_TRACKS: readonly FightTrack[] = fightMusic as FightTrack[];
+
+/** Pick a random track index, never repeating the previous one when there is a choice. */
+export function pickTrack(count: number, last: number, rand: () => number = Math.random): number {
+  if (count <= 0) return -1;
+  if (count === 1) return 0;
+  let i = Math.floor(rand() * (count - 1));
+  if (last >= 0 && last < count && i >= last) i++;
+  return Math.min(i, count - 1);
+}
+
+const isFightMood = (m: MusicMood) => m === 'fight' || m === 'intense' || m === 'rage';
 
 /**
  * Procedural audio: every sound effect and the soundtrack are synthesised at
  * runtime with the Web Audio API. No recorded samples, no copyrighted music.
- * Music is an original neo-soul / R&B groove at the same BPM as the sim beat clock.
+ * Menu music is an original neo-soul / R&B groove at the same BPM as the sim beat clock.
+ * During fights a random beat from the project owner's own catalogue
+ * (src/data/fightMusic.json) plays instead; the synth groove is the fallback.
  */
 
 export type Sfx =
@@ -47,6 +65,15 @@ export class AudioEngine {
   private nextStepTime = 0;
   private step = 0;
   mood: MusicMood = 'off';
+  private impacts: Partial<Record<ImpactKind, AudioBuffer[]>> = {};
+  private lastImpact: Partial<Record<ImpactKind, number>> = {};
+  private trackGain: GainNode | null = null;
+  private trackSrc: AudioBufferSourceNode | null = null;
+  private trackCache = new Map<number, Promise<AudioBuffer | null>>();
+  private lastTrack = -1;
+  private trackToken = 0;
+  /** Title of the fight beat currently playing, or null when the synth groove is playing. */
+  currentTrack: string | null = null;
   volumes = { master: 0.8, music: 0.6, sfx: 0.9, announcer: 0.9, crowd: 0.6 };
   announcerVoice = true;
 
@@ -82,6 +109,7 @@ export class AudioEngine {
       this.reverbSend = ctx.createGain();
       this.reverbSend.gain.value = 0.25;
       this.reverbSend.connect(this.reverb).connect(this.master);
+      this.renderImpactsInBackground();
       this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -152,31 +180,81 @@ export class AudioEngine {
     o.stop(t + dur + 0.05);
   }
 
-  play(s: Sfx, intensity = 1): void {
+  /** Render the contact sounds one variant per idle slice, so unlocking audio never stalls a frame (which would drop menu key taps). */
+  private renderImpactsInBackground(): void {
+    const ctx = this.ctx!;
+    const jobs: [ImpactKind, number][] = [];
+    for (let i = 0; i < IMPACT_VARIANTS; i++) for (const k of ['heavy', 'light', 'block', 'slam'] as ImpactKind[]) jobs.push([k, i + 1]);
+    const next = () => {
+      const job = jobs.shift();
+      if (!job) return;
+      const [kind, seed] = job;
+      const data = renderImpact(kind, ctx.sampleRate, seed);
+      const b = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      b.getChannelData(0).set(data);
+      (this.impacts[kind] ??= []).push(b);
+      setTimeout(next, 30);
+    };
+    setTimeout(next, 200);
+  }
+
+  /** Play a pre-rendered contact sound: a random variant (not the last one), slight pitch spread, panned to where it landed. */
+  private impact(kind: ImpactKind, t: number, gain: number, pan: number, wet = 0): void {
+    const ctx = this.ctx!;
+    const set = this.impacts[kind];
+    if (!set || set.length === 0) {
+      // not rendered yet (first half second after audio unlocks): short synthesized stand-in
+      this.tone(t, kind === 'block' ? 240 : 150, 0.08, this.sfxBus, { endFreq: 70, gain: 0.5 * gain });
+      this.noise(t, 0.05, this.sfxBus, { freq: 1100, q: 0.9, gain: 0.4 * gain });
+      return;
+    }
+    let i = Math.floor(Math.random() * set.length);
+    if (set.length > 1 && i === this.lastImpact[kind]) i = (i + 1) % set.length;
+    this.lastImpact[kind] = i;
+    const src = ctx.createBufferSource();
+    src.buffer = set[i];
+    src.playbackRate.value = 0.93 + Math.random() * 0.14;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    const p = ctx.createStereoPanner();
+    p.pan.value = Math.max(-0.6, Math.min(0.6, pan));
+    src.connect(g).connect(p).connect(this.sfxBus);
+    if (wet > 0) {
+      const w = ctx.createGain();
+      w.gain.value = wet * gain;
+      g.connect(w).connect(this.reverbSend);
+    }
+    src.start(t);
+  }
+
+  /** `x` is the stage position of the sound (world units), used for stereo placement. */
+  play(s: Sfx, intensity = 1, x = 0): void {
     if (!this.ready) return;
     const t = this.ctx!.currentTime + 0.005;
     const out = this.sfxBus;
     const k = intensity;
+    const pan = (x / STAGE_HALF_WIDTH) * 0.6;
     switch (s) {
       case 'hitLight':
-        this.tone(t, 180, 0.09, out, { endFreq: 60, gain: 0.6 * k });
-        this.noise(t, 0.07, out, { freq: 2500, q: 0.8, gain: 0.35 * k });
+        this.impact('light', t, 0.85 * k, pan, 0.15);
         break;
       case 'hitHeavy':
-      case 'impact':
-        this.tone(t, 140, 0.22, out, { endFreq: 40, gain: 0.9 * k });
-        this.noise(t, 0.16, out, { freq: 1200, q: 0.6, gain: 0.5 * k });
-        this.noise(t, 0.3, this.reverbSend, { freq: 800, gain: 0.3 * k });
+        this.impact('heavy', t, 1.0 * k, pan, 0.3);
+        break;
+      case 'impact': // super hits: heavy contact plus a deep boom underneath
+        this.impact('heavy', t, 1.0 * k, pan, 0.45);
+        this.impact('slam', t + 0.01, 0.55 * k, pan, 0.4);
+        this.tone(t, 60, 0.5, out, { endFreq: 32, gain: 0.5 * k });
         break;
       case 'counter':
         this.tone(t, 880, 0.18, out, { type: 'triangle', gain: 0.25 });
         this.tone(t + 0.05, 1320, 0.2, out, { type: 'triangle', gain: 0.2 });
         break;
       case 'block':
-        this.noise(t, 0.08, out, { freq: 4500, q: 4, gain: 0.35 });
-        this.tone(t, 620, 0.06, out, { type: 'square', gain: 0.08 });
+        this.impact('block', t, 0.8, pan, 0.1);
         break;
-      case 'perfect':
+      case 'perfect': // a clean parry still has contact under the chime
+        this.impact('block', t, 0.55, pan, 0.1);
         this.tone(t, 1567, 0.25, out, { type: 'triangle', gain: 0.25 });
         this.tone(t, 2093, 0.35, this.reverbSend, { type: 'sine', gain: 0.25 });
         break;
@@ -187,17 +265,18 @@ export class AudioEngine {
         this.noise(t, 0.08, out, { freq: 400, gain: 0.12 });
         break;
       case 'land':
-        this.tone(t, 90, 0.08, out, { endFreq: 50, gain: 0.3 });
+        this.impact('slam', t, 0.35 * k, pan, 0.1);
         break;
       case 'dash':
         this.noise(t, 0.18, out, { type: 'highpass', freq: 1500, gain: 0.12, attack: 0.03 });
         break;
-      case 'throw':
-        this.noise(t, 0.12, out, { freq: 600, gain: 0.3 });
-        this.tone(t + 0.25, 100, 0.3, out, { endFreq: 35, gain: 0.8 });
+      case 'throw': // grab rustle, then the body slams into the floor
+        this.noise(t, 0.12, out, { freq: 1800, q: 0.7, gain: 0.25 });
+        this.impact('slam', t + 0.25, 1.0, pan, 0.35);
         break;
       case 'tech':
-        this.noise(t, 0.1, out, { freq: 3000, q: 3, gain: 0.3 });
+        this.impact('block', t, 0.7, pan, 0.1);
+        this.impact('block', t + 0.05, 0.5, -pan, 0.1);
         break;
       case 'ko':
         this.tone(t, 70, 1.2, out, { endFreq: 30, gain: 1 });
@@ -216,6 +295,7 @@ export class AudioEngine {
         this.tone(t, 440, 0.4, this.reverbSend, { type: 'sine', endFreq: 220, gain: 0.25 });
         break;
       case 'guardBreak':
+        this.impact('heavy', t, 0.9, pan, 0.4);
         this.noise(t, 0.4, out, { freq: 2000, q: 0.5, gain: 0.6 });
         this.tone(t, 300, 0.5, out, { type: 'square', endFreq: 80, gain: 0.2 });
         break;
@@ -299,6 +379,14 @@ export class AudioEngine {
     this.mood = m;
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
+    if (this.trackSrc) {
+      if (isFightMood(m)) {
+        const rate = m === 'rage' ? 1.06 : m === 'intense' ? 1.03 : 1;
+        this.trackSrc.playbackRate.setTargetAtTime(rate, now, 0.4);
+      } else {
+        this.stopFightTrack(1.2);
+      }
+    }
     const cutoff = m === 'menu' || m === 'select' ? 2400 : m === 'victory' ? 6000 : 18000;
     this.musicFilter.frequency.setTargetAtTime(cutoff, now, 0.5);
     if (m === 'off') {
@@ -311,6 +399,70 @@ export class AudioEngine {
       this.step = 0;
       this.schedTimer = window.setInterval(() => this.schedule(), 25);
     }
+  }
+
+  /** Start a random fight beat (call once per match and per rematch). Falls back to the synth groove if it can't load. */
+  startFightTrack(): void {
+    const ctx = this.ctx;
+    this.stopFightTrack(0.3);
+    if (!ctx || FIGHT_TRACKS.length === 0) return;
+    const idx = pickTrack(FIGHT_TRACKS.length, this.lastTrack);
+    this.lastTrack = idx;
+    const token = ++this.trackToken;
+    void this.loadTrack(idx).then((buf) => {
+      if (!buf || token !== this.trackToken || !this.ctx || !isFightMood(this.mood)) return;
+      const now = this.ctx.currentTime;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(1, now + 0.6);
+      g.connect(this.musicBus);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.playbackRate.value = this.mood === 'rage' ? 1.06 : this.mood === 'intense' ? 1.03 : 1;
+      src.connect(g);
+      src.start(now);
+      this.trackSrc = src;
+      this.trackGain = g;
+      this.currentTrack = FIGHT_TRACKS[idx].title;
+    });
+  }
+
+  stopFightTrack(fade = 0.5): void {
+    this.trackToken++;
+    const src = this.trackSrc;
+    const g = this.trackGain;
+    this.trackSrc = null;
+    this.trackGain = null;
+    this.currentTrack = null;
+    if (!src || !g || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    g.gain.cancelScheduledValues(now);
+    g.gain.setValueAtTime(g.gain.value, now);
+    g.gain.linearRampToValueAtTime(0, now + fade);
+    try {
+      src.stop(now + fade + 0.05);
+    } catch {
+      /* already stopped */
+    }
+    src.onended = () => g.disconnect();
+  }
+
+  private loadTrack(idx: number): Promise<AudioBuffer | null> {
+    let p = this.trackCache.get(idx);
+    if (!p) {
+      const ctx = this.ctx!;
+      const url = import.meta.env.BASE_URL + FIGHT_TRACKS[idx].file;
+      p = fetch(url)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((ab) => ctx.decodeAudioData(ab))
+        .catch(() => {
+          this.trackCache.delete(idx);
+          return null;
+        });
+      this.trackCache.set(idx, p);
+    }
+    return p;
   }
 
   /** Re-align the bar to "now" (call at round start so beats match the sim beat clock). */
@@ -337,6 +489,7 @@ export class AudioEngine {
     const m = this.mood;
     const out = this.musicBus;
     const full = m === 'fight' || m === 'intense' || m === 'rage';
+    if (full && this.trackSrc) return; // a fight beat is playing
     const swing = s % 2 === 1 ? sd * 0.16 : 0;
     const tt = t + swing;
     // Keys (Rhodes-like) on beats 1 and the "and" of 2

@@ -15,3 +15,6 @@ tools/character-builder/.cache/
 personal-pack/
 *.personal-pack.zip
 *.builder.glb
+
+# Owner-supplied fight beats: kept out of the public repo until approved
+public/assets/music/fight/*.mp3

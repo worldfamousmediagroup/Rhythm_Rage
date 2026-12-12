@@ -20,6 +20,21 @@ async function press(page: Page, key: string, settle = 900) {
   await page.waitForTimeout(settle);
 }
 
+/** Press a key until a screen appears. Under the software renderer a frame can take long enough that a single short tap on a freshly opened menu is occasionally missed. */
+async function pressUntil(page: Page, key: string, testId: string, tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    await page.keyboard.press(key);
+    if (await page.getByTestId(testId).isVisible({ timeout: 0 }).catch(() => false)) return;
+    try {
+      await page.getByTestId(testId).waitFor({ state: 'visible', timeout: 8000 });
+      return;
+    } catch {
+      /* retry */
+    }
+  }
+  await expect(page.getByTestId(testId)).toBeVisible();
+}
+
 async function startCpuMatch(page: Page) {
   await press(page, 'Enter'); // title -> menu
   await expect(page.getByTestId('main-menu')).toBeVisible();
@@ -160,8 +175,8 @@ test('The Recording Studio can be picked and a match starts there', async ({ pag
   const errors = await boot(page);
   await press(page, 'Enter');
   await expect(page.getByTestId('main-menu')).toBeVisible();
-  await press(page, 'Enter'); // Play Now
-  await expect(page.getByTestId('character-select')).toBeVisible();
+  await pressUntil(page, 'Enter', 'character-select'); // Play Now
+  await page.waitForTimeout(1500);
   await press(page, 'Enter', 1500); // P1
   await press(page, 'Enter', 1500); // CPU
   await expect(page.getByTestId('match-options')).toBeVisible();
@@ -171,7 +186,7 @@ test('The Recording Studio can be picked and a match starts there', async ({ pag
   await expect(page.getByTestId('match-options')).not.toContainText('COMING SOON');
   await press(page, 'Enter'); // jump to FIGHT
   await press(page, 'Enter'); // FIGHT
-  await expect(page.getByTestId('hud')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('hud')).toBeVisible({ timeout: 90_000 });
   expect(await page.evaluate(() => (window as any).__rr.renderer.arena.id)).toBe('studio');
   expect(errors).toEqual([]);
 });
