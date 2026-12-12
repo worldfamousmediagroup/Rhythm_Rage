@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "build:artifact": "tsc -b && VITE_MODEL_FORMAT=gltf-json vite build && node tools/artifact/embed-gltf.mjs dist"
   },
   "dependencies": {
     "@babylonjs/core": "9.39.0",

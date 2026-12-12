@@ -24,11 +24,22 @@ const libraries = new WeakMap<Scene, Promise<AssetContainer>>();
 function loadLibrary(scene: Scene, base: string): Promise<AssetContainer> {
   let p = libraries.get(scene);
   if (!p) {
-    p = LoadAssetContainerAsync(base + ANIMATION_LIBRARY.url, scene);
+    p = loadModel(base + ANIMATION_LIBRARY.url, scene);
     libraries.set(scene, p);
     p.catch(() => libraries.delete(scene));
   }
   return p;
+}
+
+/**
+ * Loads a model. Builds made with VITE_MODEL_FORMAT=gltf-json ship each .glb as an
+ * equivalent self-contained JSON glTF (`.gltf.json`, see tools/artifact/embed-gltf.mjs)
+ * for hosts that do not serve .glb files.
+ */
+function loadModel(url: string, scene: Scene): Promise<AssetContainer> {
+  const env = (import.meta as { env?: { VITE_MODEL_FORMAT?: string } }).env;
+  if (env?.VITE_MODEL_FORMAT === 'gltf-json') return LoadAssetContainerAsync(url.replace(/\.glb$/, '.gltf.json'), scene, { pluginExtension: '.gltf' });
+  return LoadAssetContainerAsync(url, scene);
 }
 
 const assetBase = (): string => {
@@ -120,7 +131,7 @@ export class SkinnedCharacter implements CharacterView {
     const entry = MODEL_REGISTRY[def.model];
     if (!entry) throw new Error('no realistic model registered for ' + def.model);
     const base = assetBase();
-    const [lib, container] = await Promise.all([loadLibrary(scene, base), LoadAssetContainerAsync(base + entry.url, scene)]);
+    const [lib, container] = await Promise.all([loadLibrary(scene, base), loadModel(base + entry.url, scene)]);
     // Library groups must not play on their own.
     for (const g of lib.animationGroups) g.stop();
     for (const g of container.animationGroups) g.stop();
