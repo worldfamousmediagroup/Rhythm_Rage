@@ -1,0 +1,211 @@
+import { useEffect, useRef } from 'react';
+import type { DummyMode } from '../../game-modes/matchSession';
+import { app } from '../../engine/gameApp';
+import { useFrame } from '../hooks';
+import { Portrait } from '../Portrait';
+import { GUARD_MAX, METER_LEVEL_NAMES, METER_MAX, METER_PER_LEVEL, RAGE_HEALTH_THRESHOLD, RAGE_COST, SUPER_COST } from '../../combat/constants';
+import type { Fighter } from '../../combat/fighter';
+import { Btn } from '../../combat/types';
+
+const CALLOUT_MS = 1400;
+
+export function Hud() {
+  useFrame();
+  const s = app.session!;
+  const sim = s.sim;
+  const [a, b] = sim.fighters;
+  const now = performance.now();
+  const timer = sim.timerSeconds;
+  const callouts = s.callouts.filter((c) => now - c.t < (c.kind === 'big' ? 1600 : CALLOUT_MS));
+  const training = s.opts.mode === 'training';
+  return (
+    <div className="hud" data-testid="hud">
+      <div className="hud-top">
+        <PlayerBar f={a} side="left" label="P1" />
+        <div className="hud-center">
+          <div className="timer" data-testid="timer">
+            {Number.isFinite(timer) ? String(timer).padStart(2, '0') : '∞'}
+          </div>
+          <div className="round-label">{training ? 'TRAINING' : `ROUND ${sim.round}`}</div>
+        </div>
+        <PlayerBar f={b} side="right" label={s.opts.mode === 'cpu' ? 'CPU' : s.opts.mode === 'training' ? 'DUMMY' : 'P2'} />
+      </div>
+      {app.settings.beatIndicator && <BeatIndicator phase={sim.beatPhase} />}
+      <div className="hud-bottom">
+        <MeterBar f={a} side="left" />
+        <MeterBar f={b} side="right" />
+      </div>
+      <ComboCounter f={b} side="left" />
+      <ComboCounter f={a} side="right" />
+      <div className="callouts">
+        {callouts.map((c) => (
+          <div key={c.id} className={`callout ${c.kind}`} style={{ color: c.color }}>
+            {c.text}
+            {c.sub && <div className="callout-sub">{c.sub}</div>}
+          </div>
+        ))}
+      </div>
+      {training && <TrainingPanel />}
+      <div className="hud-hint">ESC / START: PAUSE</div>
+    </div>
+  );
+}
+
+function PlayerBar({ f, side, label }: { f: Fighter; side: 'left' | 'right'; label: string }) {
+  const pct = Math.max(0, f.health / f.maxHealth);
+  const red = useRef(pct);
+  // "Recoverable" red damage trail drains slowly toward the real value.
+  if (red.current < pct) red.current = pct;
+  else red.current = Math.max(pct, red.current - 0.004);
+  const need = app.session!.sim.config.roundsToWin;
+  return (
+    <div className={`player-bar ${side}`}>
+      <div className="pb-portrait">
+        <Portrait id={f.def.id} flip={side === 'right'} />
+      </div>
+      <div className="pb-main">
+        <div className="pb-name">
+          <span className="pb-tag">{label}</span> {f.def.name}
+        </div>
+        <div className={`health ${pct <= RAGE_HEALTH_THRESHOLD ? 'danger' : ''}`} data-testid={`health-${side}`}>
+          <div className="health-trail" style={{ width: `${red.current * 100}%` }} />
+          <div className="health-fill" style={{ width: `${pct * 100}%` }} />
+        </div>
+        <div className="guard">
+          <div className="guard-fill" style={{ width: `${(f.guard / GUARD_MAX) * 100}%` }} />
+        </div>
+        <div className="wins">
+          {Array.from({ length: need }, (_, i) => (
+            <i key={i} className={i < f.wins ? 'on' : ''} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MeterBar({ f, side }: { f: Fighter; side: 'left' | 'right' }) {
+  const level = Math.floor(f.meter / METER_PER_LEVEL);
+  const partial = (f.meter % METER_PER_LEVEL) / METER_PER_LEVEL;
+  const canSuper = f.meter >= SUPER_COST;
+  const canRage = !f.rageUsed && f.rage === 0 && f.meter >= RAGE_COST && f.health / f.maxHealth <= RAGE_HEALTH_THRESHOLD;
+  return (
+    <div className={`meter ${side}`}>
+      <div className="meter-label">
+        RHYTHM <b className={`lvl lvl${level}`}>{METER_LEVEL_NAMES[level]}</b>
+        {canSuper && <span className="ready">SUPER READY</span>}
+        {canRage && <span className="ready rage">RAGE READY</span>}
+        {f.rage > 0 && <span className="ready rage pulse">RAGE MODE</span>}
+      </div>
+      <div className="meter-cells">
+        {Array.from({ length: METER_MAX / METER_PER_LEVEL }, (_, i) => (
+          <div key={i} className={`cell c${i + 1}`}>
+            <div className="cell-fill" style={{ width: `${i < level ? 100 : i === level ? partial * 100 : 0}%` }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BeatIndicator({ phase }: { phase: number }) {
+  const near = phase < 0.12 || phase > 0.9;
+  return (
+    <div className="beat">
+      <div className={`beat-dot ${near ? 'hit' : ''}`} style={{ transform: `scale(${1 + Math.pow(1 - phase, 6) * 0.6})` }} />
+      <div className="beat-ring" style={{ transform: `scale(${2.4 - phase * 1.4})`, opacity: phase }} />
+    </div>
+  );
+}
+
+function ComboCounter({ f, side }: { f: Fighter; side: 'left' | 'right' }) {
+  if (f.comboHits < 2) return null;
+  return (
+    <div className={`combo ${side}`}>
+      <div className="combo-n">{f.comboHits}</div>
+      <div className="combo-t">HITS</div>
+      <div className="combo-d">{f.comboDamage} DMG</div>
+    </div>
+  );
+}
+
+const BTN_NAMES: [number, string][] = [
+  [Btn.LP, 'LP'], [Btn.HP, 'HP'], [Btn.LK, 'LK'], [Btn.HK, 'HK'], [Btn.Block, 'BLK'], [Btn.Throw, 'THR'], [Btn.Special, 'SP'], [Btn.Super, 'SUP'],
+];
+
+function dirArrow(bits: number, facing: number): string {
+  const u = bits & Btn.Up, d = bits & Btn.Down;
+  const fwd = bits & (facing === 1 ? Btn.Right : Btn.Left);
+  const back = bits & (facing === 1 ? Btn.Left : Btn.Right);
+  if (u && fwd) return '↗';
+  if (u && back) return '↖';
+  if (d && fwd) return '↘';
+  if (d && back) return '↙';
+  if (u) return '↑';
+  if (d) return '↓';
+  if (fwd) return '→';
+  if (back) return '←';
+  return '•';
+}
+
+const DUMMY_MODES: DummyMode[] = ['stand', 'crouch', 'block', 'blockLow', 'jump', 'cpu'];
+
+function TrainingPanel() {
+  const s = app.session!;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const ses = app.session;
+      if (!ses || ses.paused) return;
+      if (e.code === 'F1') {
+        e.preventDefault();
+        app.renderer!.showHitboxes = !app.renderer!.showHitboxes;
+      } else if (e.code === 'F2') {
+        e.preventDefault();
+        ses.dummyMode = DUMMY_MODES[(DUMMY_MODES.indexOf(ses.dummyMode) + 1) % DUMMY_MODES.length];
+      } else if (e.code === 'Backspace') {
+        e.preventDefault();
+        ses.sim.resetPositions();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const a = s.sim.fighters[0];
+  const m = a.move;
+  const hist = a.buffer.history.slice(-14).reverse();
+  return (
+    <div className="training-panel" data-testid="training-panel">
+      <div className="tp-title">INPUT HISTORY</div>
+      <div className="tp-hist">
+        {hist.map((h, i) => (
+          <div key={i} className="tp-row">
+            <span className="tp-dir">{dirArrow(h.bits, a.facing)}</span>
+            {BTN_NAMES.filter(([b]) => h.bits & b).map(([, n]) => (
+              <span key={n} className="tp-btn">
+                {n}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="tp-title">FRAME DATA</div>
+      <div className="tp-frame">
+        {m ? (
+          <>
+            <div>{m.name}</div>
+            <div>
+              Startup {m.startup} · Active {m.active} · Recovery {m.recovery}
+            </div>
+            <div>
+              Damage {m.damage} · {m.level.toUpperCase()}
+            </div>
+          </>
+        ) : (
+          <div>State: {a.state}</div>
+        )}
+      </div>
+      <div className="tp-title">DUMMY: {s.dummyMode.toUpperCase()}</div>
+      <div className="tp-keys">F1 hitboxes · F2 dummy mode · Backspace reset</div>
+    </div>
+  );
+}

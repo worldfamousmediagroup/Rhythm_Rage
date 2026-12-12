@@ -1,0 +1,124 @@
+import { test, expect, type Page } from '@playwright/test';
+
+/** Low graphics + 1-round matches keep software-rendered CI runs fast. */
+async function boot(page: Page, extra: Record<string, unknown> = {}) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  await page.addInitScript((s) => localStorage.setItem('rr.settings.v1', JSON.stringify(s)), {
+    graphics: 'low', bloom: false, announcerVoice: false, roundsToWin: 1, ...extra,
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('title')).toBeVisible({ timeout: 120_000 });
+  return errors;
+}
+
+async function press(page: Page, key: string, settle = 900) {
+  await page.keyboard.press(key);
+  await page.waitForTimeout(settle);
+}
+
+async function startCpuMatch(page: Page) {
+  await press(page, 'Enter'); // title -> menu
+  await expect(page.getByTestId('main-menu')).toBeVisible();
+  await press(page, 'Enter'); // Play Now
+  await expect(page.getByTestId('character-select')).toBeVisible();
+  await press(page, 'Enter'); // P1 = Phantom
+  await press(page, 'Enter'); // CPU = Empress
+  await expect(page.getByTestId('match-options')).toBeVisible();
+  await press(page, 'Enter'); // jump to FIGHT
+  await press(page, 'Enter'); // FIGHT
+  await expect(page.getByTestId('hud')).toBeVisible({ timeout: 30_000 });
+}
+
+const sim = (page: Page) =>
+  page.evaluate(() => {
+    const s = (window as any).__rr.session?.sim;
+    return s ? { phase: s.phase, round: s.round, fighters: s.fighters.map((f: any) => ({ x: f.x, health: f.health, state: f.state })) } : null;
+  });
+
+test('loads, shows the title and main menu without errors', async ({ page }) => {
+  const errors = await boot(page);
+  await press(page, 'Enter');
+  await expect(page.getByTestId('main-menu')).toBeVisible();
+  await expect(page.getByTestId('menu-play-now')).toBeVisible();
+  await expect(page.getByTestId('menu-online-multiplayer')).toContainText('COMING SOON');
+  await expect(page.getByTestId('menu-story-mode')).toContainText('COMING SOON');
+  const backend = await page.evaluate(() => (window as any).__rr.renderer.backend);
+  expect(['WebGPU', 'WebGL2', 'WebGL1']).toContain(backend);
+  expect(errors).toEqual([]);
+});
+
+test('character select -> match -> keyboard input -> KO -> results -> rematch', async ({ page }) => {
+  const errors = await boot(page);
+  await startCpuMatch(page);
+  await expect.poll(async () => (await sim(page))?.phase, { timeout: 60_000 }).toBe('fight');
+
+  // Walk forward with D: P1 must move right.
+  const before = (await sim(page))!.fighters[0].x;
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(2500);
+  await page.keyboard.up('KeyD');
+  const after = (await sim(page))!.fighters[0].x;
+  expect(after).toBeGreaterThan(before);
+
+  // Pause and resume.
+  await press(page, 'Escape');
+  await expect(page.getByTestId('pause-menu')).toBeVisible();
+  await press(page, 'Escape');
+  await expect(page.getByTestId('pause-menu')).toBeHidden();
+
+  // Finish the round quickly: drop CPU health, then land hits until KO.
+  await page.evaluate(() => {
+    const s = (window as any).__rr.session.sim;
+    s.fighters[1].health = 1;
+    s.fighters[0].x = s.fighters[1].x - 0.9;
+  });
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.press('KeyJ');
+        return (await sim(page))?.phase;
+      },
+      { timeout: 90_000, intervals: [400] },
+    )
+    .not.toBe('fight');
+  await expect(page.getByTestId('results')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('results-title')).toHaveText('YOU WIN');
+
+  // Rematch resets the simulation without leaving the battle.
+  await page.getByTestId('results-rematch').click();
+  await expect(page.getByTestId('results')).toBeHidden();
+  const s = await sim(page);
+  expect(s!.fighters[1].health).toBeGreaterThan(1);
+  expect(['intro', 'fight']).toContain(s!.phase);
+  expect(errors).toEqual([]);
+});
+
+test('settings persist to local storage', async ({ page }) => {
+  await boot(page);
+  await press(page, 'Enter');
+  await page.getByTestId('menu-settings').click();
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await page.getByTestId('gfx-medium').click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('rr.settings.v1') || '{}').graphics);
+  expect(saved).toBe('medium');
+  await page.getByTestId('settings-back').click();
+  await expect(page.getByTestId('main-menu')).toBeVisible();
+});
+
+test('training mode shows the training tools', async ({ page }) => {
+  const errors = await boot(page);
+  await press(page, 'Enter');
+  await page.getByTestId('menu-training-mode').click();
+  await expect(page.getByTestId('character-select')).toBeVisible();
+  await press(page, 'Enter');
+  await press(page, 'Enter');
+  await press(page, 'Enter');
+  await press(page, 'Enter');
+  await expect(page.getByTestId('training-panel')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('timer')).toHaveText('∞');
+  expect(errors).toEqual([]);
+});

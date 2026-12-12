@@ -1,0 +1,275 @@
+import { useEffect, useState } from 'react';
+import { app } from '../../engine/gameApp';
+import { useMenuNav } from '../hooks';
+import { Portrait } from '../Portrait';
+import { ROSTER, PLAYABLE } from '../../data/fighters';
+import { DIFFICULTIES } from '../../ai/cpu';
+import { ARENAS } from '../../data/arenas';
+import type { FighterDef, FighterStats } from '../../combat/types';
+import { audio } from '../../audio/audioEngine';
+
+export type SelectMode = 'cpu' | 'versus' | 'training';
+
+const COLS = 4;
+const TILES = [...ROSTER.map((r) => r.id), 'random'];
+
+export function CharacterSelect({ mode }: { mode: SelectMode }) {
+  const [phase, setPhase] = useState<'p1' | 'p2' | 'options' | 'vs'>('p1');
+  const [cursor, setCursor] = useState(0);
+  const [picks, setPicks] = useState<[FighterDef | null, FighterDef | null]>([null, null]);
+  const [costumes, setCostumes] = useState<[number, number]>([0, 0]);
+  const [diff, setDiff] = useState(app.settings.difficulty);
+  const [arena, setArena] = useState(0);
+  const [optRow, setOptRow] = useState(0);
+  const who = phase === 'p1' ? 0 : 1;
+
+  const hoveredId = TILES[cursor];
+  const hovered = ROSTER.find((r) => r.id === hoveredId);
+  const hoveredDef = hovered?.def;
+
+  // Live 3D preview of the current picks / hovered fighter.
+  useEffect(() => {
+    const a = phase === 'p1' ? hoveredDef ?? picks[0] ?? PLAYABLE[0] : picks[0]!;
+    const b = phase === 'p2' ? hoveredDef ?? picks[1] ?? PLAYABLE[1] : picks[1] ?? PLAYABLE[1];
+    app.previewFighters(a, costumes[0], b, costumes[1]);
+  }, [phase, hoveredDef, picks, costumes]);
+
+  const pick = () => {
+    let def: FighterDef | undefined;
+    if (hoveredId === 'random') def = PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)];
+    else def = hovered?.def;
+    if (!def || !def.playable) {
+      audio.play('menuBack');
+      return;
+    }
+    const next: [FighterDef | null, FighterDef | null] = [...picks];
+    next[who] = def;
+    setPicks(next);
+    if (phase === 'p1') {
+      setPhase('p2');
+      setCursor(Math.min(1, PLAYABLE.length - 1));
+    } else setPhase('options');
+  };
+
+  const cycleCostume = (dir: number) => {
+    const def = phase === 'options' ? null : hoveredDef ?? picks[who];
+    if (!def) return;
+    const n = def.costumes.length;
+    const c: [number, number] = [...costumes];
+    c[who] = (c[who] + dir + n) % n;
+    setCostumes(c);
+  };
+
+  const start = () => {
+    setPhase('vs');
+    setTimeout(() => {
+      app.updateSettings({ difficulty: diff });
+      app.startMatch({
+        mode,
+        p1: picks[0]!,
+        p2: picks[1]!,
+        costumes,
+        difficulty: diff,
+        roundsToWin: app.settings.roundsToWin,
+        roundSeconds: app.settings.roundSeconds,
+        seed: Math.floor(Math.random() * 1e9),
+      });
+    }, 1700);
+  };
+
+  const optRows = mode === 'versus' ? ['arena', 'fight'] : ['difficulty', 'arena', 'fight'];
+
+  useMenuNav(
+    {
+      left: () => {
+        if (phase === 'options') {
+          const r = optRows[optRow];
+          if (r === 'difficulty') setDiff((d) => Math.max(0, d - 1));
+          if (r === 'arena') setArena((x) => (x + ARENAS.length - 1) % ARENAS.length);
+        } else setCursor((c) => (c + TILES.length - 1) % TILES.length);
+      },
+      right: () => {
+        if (phase === 'options') {
+          const r = optRows[optRow];
+          if (r === 'difficulty') setDiff((d) => Math.min(DIFFICULTIES.length - 1, d + 1));
+          if (r === 'arena') setArena((x) => (x + 1) % ARENAS.length);
+        } else setCursor((c) => (c + 1) % TILES.length);
+      },
+      up: () => (phase === 'options' ? setOptRow((r) => Math.max(0, r - 1)) : setCursor((c) => (c - COLS + TILES.length) % TILES.length)),
+      down: () => (phase === 'options' ? setOptRow((r) => Math.min(optRows.length - 1, r + 1)) : setCursor((c) => (c + COLS) % TILES.length)),
+      confirm: () => {
+        if (phase === 'p1' || phase === 'p2') pick();
+        else if (phase === 'options') {
+          if (optRows[optRow] === 'fight') {
+            if (ARENAS[arena].playable) start();
+            else audio.play('menuBack');
+          } else setOptRow(optRows.length - 1);
+        }
+      },
+      back: () => {
+        if (phase === 'p1') app.go('menu');
+        else if (phase === 'p2') setPhase('p1');
+        else if (phase === 'options') setPhase('p2');
+      },
+    },
+    phase !== 'vs',
+  );
+
+  // Costume cycling: C key or controller Triangle / Y.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'KeyC') cycleCostume(1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const showDef = phase === 'p1' || phase === 'p2' ? hoveredDef : null;
+  const p2Label = mode === 'cpu' ? 'CPU' : mode === 'training' ? 'DUMMY' : 'PLAYER 2';
+
+  return (
+    <div className="select-screen" data-testid="character-select">
+      <div className="select-header">
+        <div className="select-title">SELECT YOUR FIGHTER</div>
+        <div className="select-mode">{mode === 'cpu' ? 'PLAY NOW · VS CPU' : mode === 'versus' ? 'LOCAL VERSUS' : 'TRAINING'}</div>
+      </div>
+      <div className="select-sides">
+        <SidePanel label="PLAYER 1" def={picks[0] ?? (phase === 'p1' ? hoveredDef ?? null : null)} active={phase === 'p1'} costume={costumes[0]} side="left" />
+        <SidePanel label={p2Label} def={picks[1] ?? (phase === 'p2' ? hoveredDef ?? null : null)} active={phase === 'p2'} costume={costumes[1]} side="right" />
+      </div>
+      <div className="select-grid">
+        {TILES.map((id, k) => {
+          const r = ROSTER.find((x) => x.id === id);
+          const locked = id !== 'random' && !r?.def?.playable;
+          return (
+            <div
+              key={id}
+              className={`tile ${k === cursor && phase !== 'options' && phase !== 'vs' ? `cursor p${who + 1}` : ''} ${locked ? 'locked' : ''}`}
+              onMouseEnter={() => phase !== 'options' && setCursor(k)}
+              onClick={() => {
+                if (phase === 'p1' || phase === 'p2') {
+                  setCursor(k);
+                  setTimeout(pick, 0);
+                }
+              }}
+              data-testid={`tile-${id}`}
+            >
+              {id === 'random' ? <div className="random-tile">?</div> : <Portrait id={id} locked={locked} />}
+              <div className="tile-name">{id === 'random' ? 'RANDOM' : r?.name}</div>
+              {picks[0]?.id === id && <div className="pick-badge p1">P1</div>}
+              {picks[1]?.id === id && <div className="pick-badge p2">{mode === 'cpu' ? 'CPU' : 'P2'}</div>}
+            </div>
+          );
+        })}
+      </div>
+      {showDef && (
+        <div className="select-info">
+          <div className="info-name">{showDef.name}</div>
+          <div className="info-style">{showDef.style}</div>
+          <div className="info-sig">
+            SIGNATURE: <b>{showDef.signature}</b>
+          </div>
+          <Stats stats={showDef.stats} />
+          <div className="costume-row">
+            COSTUME:{' '}
+            {showDef.costumes.map((c, ci) => (
+              <button key={c.id} className={`costume-btn ${costumes[who] === ci ? 'on' : ''}`} onClick={() => setCostumes((cs) => (who === 0 ? [ci, cs[1]] : [cs[0], ci]))}>
+                {c.name}
+              </button>
+            ))}
+            <span className="hint"> (C to cycle)</span>
+          </div>
+        </div>
+      )}
+      {!showDef && hovered && !hovered.def && phase !== 'options' && phase !== 'vs' && (
+        <div className="select-info">
+          <div className="info-name">{hovered.name}</div>
+          <div className="info-style">{hovered.archetype}</div>
+          <div className="info-sig">In development. Not playable in this build.</div>
+        </div>
+      )}
+      {phase === 'options' && (
+        <div className="select-options" data-testid="match-options">
+          {optRows.includes('difficulty') && (
+            <OptRow active={optRows[optRow] === 'difficulty'} label="CPU DIFFICULTY" value={DIFFICULTIES[diff].name} onPrev={() => setDiff((d) => Math.max(0, d - 1))} onNext={() => setDiff((d) => Math.min(DIFFICULTIES.length - 1, d + 1))} />
+          )}
+          <OptRow
+            active={optRows[optRow] === 'arena'}
+            label="ARENA"
+            value={ARENAS[arena].name + (ARENAS[arena].playable ? '' : ' (COMING SOON)')}
+            onPrev={() => setArena((x) => (x + ARENAS.length - 1) % ARENAS.length)}
+            onNext={() => setArena((x) => (x + 1) % ARENAS.length)}
+          />
+          <button className={`fight-btn ${optRows[optRow] === 'fight' ? 'active' : ''}`} onClick={() => ARENAS[arena].playable && start()} data-testid="fight-button">
+            FIGHT
+          </button>
+        </div>
+      )}
+      {phase === 'vs' && picks[0] && picks[1] && (
+        <div className="vs-splash">
+          <div className="vs-left">
+            <Portrait id={picks[0].id} />
+            <div className="vs-name">{picks[0].name}</div>
+          </div>
+          <div className="vs-mark">VS</div>
+          <div className="vs-right">
+            <Portrait id={picks[1].id} flip />
+            <div className="vs-name">{picks[1].name}</div>
+          </div>
+          <div className="vs-arena">{ARENAS[arena].name.toUpperCase()}</div>
+        </div>
+      )}
+      <div className="hint select-hint">Arrows / D-pad to move · Enter / J / Cross to confirm · Esc / K / Circle to go back</div>
+    </div>
+  );
+}
+
+function SidePanel({ label, def, active, costume, side }: { label: string; def: FighterDef | null; active: boolean; costume: number; side: 'left' | 'right' }) {
+  return (
+    <div className={`side-panel ${side} ${active ? 'active' : ''}`}>
+      <div className="side-label">{label}</div>
+      <div className="side-name">{def?.name ?? '—'}</div>
+      {def && <div className="side-costume">{def.costumes[costume]?.name}</div>}
+    </div>
+  );
+}
+
+function OptRow({ label, value, active, onPrev, onNext }: { label: string; value: string; active: boolean; onPrev: () => void; onNext: () => void }) {
+  return (
+    <div className={`opt-row ${active ? 'active' : ''}`}>
+      <span className="opt-label">{label}</span>
+      <button className="arrow" onClick={onPrev}>
+        ◀
+      </button>
+      <span className="opt-value">{value}</span>
+      <button className="arrow" onClick={onNext}>
+        ▶
+      </button>
+    </div>
+  );
+}
+
+export function Stats({ stats }: { stats: FighterStats }) {
+  const rows: [string, number][] = [
+    ['POWER', stats.power],
+    ['SPEED', stats.speed],
+    ['DEFENSE', stats.defense],
+    ['TECHNIQUE', stats.technique],
+    ['AGILITY', stats.agility],
+    ['SPECIAL', stats.special],
+  ];
+  return (
+    <div className="stats">
+      {rows.map(([k, v]) => (
+        <div className="stat" key={k}>
+          <span className="stat-k">{k}</span>
+          <span className="stat-bar">
+            {Array.from({ length: 10 }, (_, i) => (
+              <i key={i} className={i < v ? 'on' : ''} />
+            ))}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

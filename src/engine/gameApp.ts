@@ -1,0 +1,308 @@
+import { BattleRenderer } from '../render/battleRenderer';
+import { InputManager } from '../input/inputManager';
+import { audio } from '../audio/audioEngine';
+import { MatchSession, type MatchOptions } from '../game-modes/matchSession';
+import { loadSettings, saveSettings, type Settings } from '../settings/settings';
+import { loadProgress, recordMatch, saveProgress, type Progress } from '../progression/progression';
+import { PLAYABLE } from '../data/fighters';
+import type { FighterDef } from '../combat/types';
+import { RAGE_HEALTH_THRESHOLD } from '../combat/constants';
+
+export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits';
+
+type Listener = () => void;
+
+/** Top-level game controller shared by the React UI. */
+export class GameApp {
+  renderer: BattleRenderer | null = null;
+  readonly input = new InputManager();
+  settings: Settings = loadSettings();
+  progress: Progress = loadProgress();
+  session: MatchSession | null = null;
+  screen: Screen = 'loading';
+  lastResult: { earned: number; winner: number | null } | null = null;
+  disconnectNotice: string | null = null;
+  private listeners = new Set<Listener>();
+  private lastFrame = performance.now();
+  private pauseHeld = false;
+  private showcase: [FighterDef, FighterDef] = [PLAYABLE[0], PLAYABLE[1]];
+  private resultRecorded = false;
+  devTools = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true';
+  frameMs = 16.7;
+
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  emit(): void {
+    this.listeners.forEach((l) => l());
+  }
+
+  async init(canvas: HTMLCanvasElement, onProgress: (p: number, label: string) => void): Promise<void> {
+    onProgress(0.1, 'Starting graphics engine');
+    this.input.attach();
+    this.input.deadzone = this.settings.deadzone;
+    this.applyAudioSettings();
+    this.renderer = await BattleRenderer.create(canvas, this.settings);
+    onProgress(0.55, 'Building The Underground');
+    await new Promise((r) => setTimeout(r, 30));
+    this.renderer.setFighters(this.showcase[0], 0, this.showcase[1], 0);
+    onProgress(0.85, 'Warming up fighters');
+    await this.renderer.scene.whenReadyAsync();
+    onProgress(1, 'Ready');
+    window.addEventListener('resize', () => this.renderer?.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.session && this.session.opts.mode !== 'versus' && !this.session.paused) {
+        this.session.pause('hidden');
+        audio.suspend();
+        this.emit();
+      }
+    });
+    this.input.onPadDisconnected = (index) => {
+      const s = this.session;
+      if (s && this.screen === 'battle' && this.input.devices.some((d) => d.kind === 'gamepad' && d.index === index)) {
+        s.pause('disconnect');
+        this.disconnectNotice = 'Controller disconnected. Reconnect it, or press Resume to continue on keyboard.';
+        this.emit();
+      }
+    };
+    this.input.onPadConnected = () => {
+      if (this.disconnectNotice) {
+        this.disconnectNotice = 'Controller reconnected. Press Resume to continue.';
+        this.emit();
+      }
+    };
+    this.renderer.engine.runRenderLoop(() => this.frame());
+    this.screen = 'title';
+    this.emit();
+  }
+
+  private frame(): void {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
+    this.frameMs = now - this.lastFrame;
+    this.lastFrame = now;
+    const r = this.renderer!;
+    if (this.screen === 'battle' && this.session) {
+      const s = this.session;
+      const pauseDown = this.input.pausePressed();
+      if (pauseDown && !this.pauseHeld && s.sim.phase !== 'matchOver') {
+        if (s.paused) this.resume();
+        else this.pause();
+      }
+      this.pauseHeld = pauseDown;
+      const alpha = s.tick(now);
+      r.renderBattle(s.paused ? 0 : dt, s.sim, alpha);
+      if (s.sim.phase === 'matchOver' && !this.resultRecorded) this.recordResult();
+    } else {
+      r.renderShowcase(dt, this.screen === 'select' ? 'select' : 'menu');
+    }
+  }
+
+  applyAudioSettings(): void {
+    audio.volumes = { ...this.settings.volume };
+    audio.announcerVoice = this.settings.announcerVoice;
+    audio.applyVolumes();
+  }
+
+  updateSettings(patch: Partial<Settings>): void {
+    this.settings = { ...this.settings, ...patch, volume: { ...this.settings.volume, ...(patch.volume ?? {}) } };
+    saveSettings(this.settings);
+    this.applyAudioSettings();
+    this.input.deadzone = this.settings.deadzone;
+    this.renderer?.applySettings(this.settings);
+    if (this.session) this.session.reducedMotion = this.settings.reducedMotion;
+    this.emit();
+  }
+
+  go(screen: Screen): void {
+    this.screen = screen;
+    if (screen === 'menu' || screen === 'title' || screen === 'fighters' || screen === 'settings' || screen === 'credits') {
+      this.endSession();
+      audio.setMood('menu');
+      this.renderer?.setFighters(this.showcase[0], 0, this.showcase[1], 0);
+    }
+    if (screen === 'select') {
+      this.endSession();
+      audio.setMood('select');
+    }
+    this.emit();
+  }
+
+  previewFighters(a: FighterDef, ca: number, b: FighterDef, cb: number): void {
+    this.renderer?.setFighters(a, ca, b, cb);
+  }
+
+  startMatch(opts: MatchOptions): void {
+    this.endSession();
+    const s = new MatchSession(opts);
+    s.reducedMotion = this.settings.reducedMotion;
+    this.input.autoAssign(opts.mode === 'versus' ? 2 : 1);
+    s.readInput = (p) => this.input.read(p);
+    s.afterStep = () => this.input.endStep();
+    this.wireEvents(s);
+    this.session = s;
+    this.resultRecorded = false;
+    this.lastResult = null;
+    this.renderer!.setFighters(opts.p1, opts.costumes[0], opts.p2, opts.costumes[1]);
+    this.renderer!.showHitboxes = false;
+    this.screen = 'battle';
+    audio.setMood('fight');
+    audio.resync();
+    this.emit();
+  }
+
+  private wireEvents(s: MatchSession): void {
+    const r = () => this.renderer!;
+    s.onEvent((e) => {
+      switch (e.type) {
+        case 'hit': {
+          const heavy = e.damage >= 70;
+          audio.play(e.super ? 'impact' : heavy ? 'hitHeavy' : 'hitLight', Math.min(1.2, 0.6 + e.damage / 150));
+          if (e.counter) audio.play('counter');
+          r().onHit(e.x, e.y, e.super ? 'super' : e.counter ? 'counter' : heavy ? 'heavy' : 'hit', e.damage);
+          this.input.vibrate(e.defender as 0 | 1, heavy ? 0.9 : 0.4, heavy ? 180 : 80);
+          if (heavy) audio.cheer();
+          break;
+        }
+        case 'block':
+          audio.play(e.perfect ? 'perfect' : 'block');
+          r().onHit(e.x, e.y, e.perfect ? 'perfect' : 'block', 0);
+          break;
+        case 'whiff':
+          audio.play('whiff');
+          break;
+        case 'jump':
+          audio.play('jump');
+          break;
+        case 'land':
+          audio.play('land');
+          r().onLand(s.sim.fighters[e.player].x);
+          break;
+        case 'knockdown':
+          audio.play('land');
+          r().onLand(s.sim.fighters[e.player].x);
+          r().camera.shake(0.05);
+          break;
+        case 'dash':
+          audio.play('dash');
+          break;
+        case 'throw':
+          audio.play('throw');
+          break;
+        case 'throwTech':
+          audio.play('tech');
+          break;
+        case 'guardBreak':
+          audio.play('guardBreak');
+          break;
+        case 'special':
+          if (e.moveId === 'rage') {
+            audio.play('rage');
+            audio.announce('Rage activated!');
+            audio.setMood('rage');
+          } else if (e.super) {
+            audio.play('super');
+            const f = s.sim.fighters[e.player];
+            r().effects.spark('super', f.x, 1.2, -0.3);
+          } else {
+            audio.play(s.sim.fighters[e.player].def.moves[e.moveId]?.projectile ? 'projectile' : 'special');
+          }
+          break;
+        case 'meterLevel':
+          audio.play('meter');
+          break;
+        case 'roundStart':
+          audio.announce(s.callouts[s.callouts.length - 1]?.text === 'FINAL ROUND' ? 'Final round' : `Round ${e.round}`);
+          audio.setMood('fight');
+          audio.resync();
+          break;
+        case 'fight':
+          audio.announce('Fight!');
+          break;
+        case 'ko':
+          audio.play('ko');
+          audio.announce(e.perfect ? 'Knockout! Perfect!' : 'Knockout!');
+          audio.cheer();
+          r().camera.shake(0.12);
+          break;
+        case 'timeout':
+          audio.announce('Time!');
+          break;
+        case 'matchEnd':
+          audio.setMood('victory');
+          setTimeout(() => audio.announce(e.winner === null ? 'Draw game' : s.opts.mode === 'cpu' && e.winner === 1 ? 'You lose' : 'Winner! The crown is yours!'), 400);
+          this.emit();
+          break;
+        case 'comboEnd':
+          if (e.hits >= 6) audio.announce('Platinum combo!');
+          break;
+        default:
+          break;
+      }
+      // Adaptive music: intense when someone is in danger.
+      if (e.type === 'hit' && s.sim.phase === 'fight') {
+        const low = s.sim.fighters.some((f) => f.health / f.maxHealth <= RAGE_HEALTH_THRESHOLD);
+        if (low && audio.mood === 'fight') audio.setMood('intense');
+      }
+    });
+  }
+
+  private recordResult(): void {
+    const s = this.session!;
+    this.resultRecorded = true;
+    if (s.opts.mode === 'training') return;
+    const me = s.sim.fighters[0];
+    const w = s.sim.matchWinner;
+    const { progress, earned } = recordMatch(this.progress, {
+      fighter: me.def.id,
+      won: w === null ? null : w === 0,
+      maxCombo: me.stats.maxCombo,
+      knockouts: s.sim.roundHistory.filter((x) => x === 0).length,
+      perfect: s.sim.lastKoPerfect && w === 0,
+      specials: me.stats.specials,
+      supers: me.stats.supers,
+    });
+    this.progress = progress;
+    saveProgress(progress);
+    this.lastResult = { earned, winner: w };
+    this.emit();
+  }
+
+  pause(): void {
+    this.session?.pause('menu');
+    audio.suspend();
+    this.emit();
+  }
+
+  resume(): void {
+    this.disconnectNotice = null;
+    audio.resume();
+    this.session?.resume();
+    this.input.clear();
+    this.emit();
+  }
+
+  rematch(): void {
+    if (!this.session) return;
+    this.session.rematch();
+    this.resultRecorded = false;
+    this.lastResult = null;
+    audio.resume();
+    audio.setMood('fight');
+    this.emit();
+  }
+
+  endSession(): void {
+    this.session = null;
+    this.disconnectNotice = null;
+    audio.resume();
+  }
+}
+
+export const app = new GameApp();
+
+if (app.devTools && typeof window !== 'undefined') {
+  (window as unknown as { __rr: GameApp }).__rr = app;
+}
