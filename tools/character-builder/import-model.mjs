@@ -174,11 +174,52 @@ function nearest(p, k = 6) {
   }
   return [[0, 1]];
 }
+// --cloth: long coats and skirts should not be dragged around by a kicking leg. Leg-weighted vertices that sit
+// well away from the leg's own centre line hand part of their weight to the pelvis.
+const CLOTH = process.argv.includes('--cloth');
+const joints = refSkinNode.getSkin().listJoints();
+const jIdx = (n) => joints.findIndex((j) => j.getName() === n);
+const jPos = (n) => { const m = worldOf(joints[jIdx(n)]); return [m[12], m[13], m[14]]; };
+const LEGS = ['l', 'r'].map((side) => ({
+  bones: new Set(['thigh', 'calf', 'foot', 'ball'].map((b) => jIdx(`${b}_${side}`))),
+  line: ['thigh', 'calf', 'foot'].map((b) => jPos(`${b}_${side}`)),
+}));
+const PELVIS = jIdx('pelvis');
+function legAxisAt(leg, y) {
+  const [a, b, c] = leg.line;
+  const [p, q] = y > b[1] ? [a, b] : [b, c];
+  const t = Math.min(1, Math.max(0, (y - p[1]) / ((q[1] - p[1]) || 1e-6)));
+  return [p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, p === a ? 0.085 - 0.02 * t : 0.065 - 0.015 * t];
+}
+function clothify(p, top) {
+  if (!CLOTH || PELVIS < 0) return top;
+  const q = [rcx + (p[0] - rcx) * sx, p[1], p[2]];
+  let legW = 0, over = 0;
+  for (const [b, w] of top) for (const leg of LEGS) if (leg.bones.has(b)) {
+    const [ax, az, rad] = legAxisAt(leg, q[1]);
+    const r = Math.hypot(q[0] - ax, q[2] - az);
+    legW += w;
+    over = Math.max(over, Math.min(0.85, Math.max(0, (r - rad - 0.02) / 0.15)));
+  }
+  if (!legW || !over) return top;
+  const move = legW * over;
+  const res = top.map(([b, w]) => [b, LEGS.some((l) => l.bones.has(b)) ? w * (1 - over) : w]);
+  const pe = res.find(([b]) => b === PELVIS);
+  if (pe) pe[1] += move;
+  else res.push([PELVIS, move]);
+  return res.sort((a, b) => b[1] - a[1]).slice(0, 4);
+}
 function weightsFor(p) {
   const acc = new Map();
   for (const [i, d2] of nearest(p)) {
     const w = 1 / (Math.sqrt(d2) + 0.005);
     for (const [b, x] of RW[i]) acc.set(b, (acc.get(b) ?? 0) + x * w);
+  }
+  if (CLOTH) {
+    const t0 = [...acc].reduce((a, x) => a + x[1], 0) || 1;
+    const top = clothify(p, [...acc].map(([b, x]) => [b, x / t0]).sort((a, b) => b[1] - a[1]).slice(0, 6));
+    const t = top.reduce((a, x) => a + x[1], 0) || 1;
+    return top.map(([b, x]) => [b, x / t]);
   }
   const top = [...acc].sort((a, b) => b[1] - a[1]).slice(0, 4);
   const t = top.reduce((a, x) => a + x[1], 0) || 1;

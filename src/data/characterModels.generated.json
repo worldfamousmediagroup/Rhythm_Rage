@@ -71,7 +71,7 @@
   },
   "gravity-x": {
    "url": "assets/characters/gravity-x.glb",
-   "height": 1.817,
+   "height": 1.829,
    "hipHeight": 0.9575,
    "pelvisRest": [
     0,
@@ -79,23 +79,17 @@
     0.95754
    ],
    "materials": [
-    "skin",
-    "shirt",
-    "pants",
-    "accent",
-    "gloves",
-    "jacket",
-    "shoes",
-    "hair",
-    "eyes",
-    "lashes",
-    "headphones"
+    "model"
    ],
-   "bytes": 2902308
+   "bytes": 2731044,
+   "imported": {
+    "source": "Meshy image-to-3D (Pro, private license) from Jay's Gravity X concept",
+    "file": "Meshy_AI_Urban_Rhythm_20261212_texture.glb"
+   }
   },
   "titan-soul": {
    "url": "assets/characters/titan-soul.glb",
-   "height": 1.985,
+   "height": 1.997,
    "hipHeight": 1.0877,
    "pelvisRest": [
     0,
@@ -103,21 +97,17 @@
     1.08775
    ],
    "materials": [
-    "skin",
-    "shirt",
-    "pants",
-    "accent",
-    "coat",
-    "shoes",
-    "hair",
-    "eyes",
-    "lashes"
+    "model"
    ],
-   "bytes": 2707100
+   "bytes": 2746556,
+   "imported": {
+    "source": "Meshy image-to-3D (Pro, private license) from Jay's concept",
+    "file": "Meshy_AI_Velvet_Soul_Sovereign_20261212_texture.glb"
+   }
   },
   "queen-solara": {
    "url": "assets/characters/queen-solara.glb",
-   "height": 1.781,
+   "height": 1.784,
    "hipHeight": 0.9184,
    "pelvisRest": [
     0,
@@ -125,21 +115,17 @@
     0.9184
    ],
    "materials": [
-    "skin",
-    "top",
-    "pants",
-    "boots",
-    "coat",
-    "hair",
-    "eyes",
-    "lashes",
-    "crown"
+    "model"
    ],
-   "bytes": 2800128
+   "bytes": 3377136,
+   "imported": {
+    "source": "Meshy image-to-3D (Pro, private license) from Jay's concept",
+    "file": "Meshy_AI_Gilded_Empress_20261212_texture.glb"
+   }
   },
   "shadow-angel": {
    "url": "assets/characters/shadow-angel.glb",
-   "height": 1.635,
+   "height": 1.638,
    "hipHeight": 0.8468,
    "pelvisRest": [
     0,
@@ -147,22 +133,17 @@
     0.84675
    ],
    "materials": [
-    "skin",
-    "top",
-    "pants",
-    "accent",
-    "jacket",
-    "shoes",
-    "hair",
-    "eyes",
-    "lashes",
-    "shades"
+    "model"
    ],
-   "bytes": 2659548
+   "bytes": 2653488,
+   "imported": {
+    "source": "Meshy image-to-3D (Pro, private license) from Jay's concept",
+    "file": "Meshy_AI_Urban_Shadow_Dance_20261212_texture.glb"
+   }
   },
   "miss-voltage": {
    "url": "assets/characters/miss-voltage.glb",
-   "height": 1.789,
+   "height": 1.791,
    "hipHeight": 0.8966,
    "pelvisRest": [
     0,
@@ -170,18 +151,13 @@
     0.89655
    ],
    "materials": [
-    "skin",
-    "top",
-    "pants",
-    "accent",
-    "gloves",
-    "boots",
-    "jacket",
-    "hair",
-    "eyes",
-    "lashes"
+    "model"
    ],
-   "bytes": 2740260
+   "bytes": 2795376,
+   "imported": {
+    "source": "Meshy image-to-3D (Pro, private license) from Jay's concept",
+    "file": "Meshy_AI_Neon_Tempest_20261212_texture.glb"
+   }
   }
  },
  "clips": {
