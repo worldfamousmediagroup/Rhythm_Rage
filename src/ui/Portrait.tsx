@@ -1,8 +1,12 @@
+import { personalArt } from '../personal/personalPack';
+
 /**
  * Stylised character portraits drawn in SVG. Original artwork for original
  * characters; locked/unbuilt fighters show an anonymous silhouette.
  */
 export function Portrait({ id, locked = false, flip = false }: { id: string; locked?: boolean; flip?: boolean }) {
+  const pp = personalArt(id);
+  if (pp && !locked) return <img className="portrait personal" src={pp.portrait} alt="" draggable={false} style={flip ? { transform: 'scaleX(-1)' } : undefined} />;
   const t = flip ? 'translate(200,0) scale(-1,1)' : undefined;
   return (
     <svg className="portrait" viewBox="0 0 200 240" preserveAspectRatio="xMidYMid slice">

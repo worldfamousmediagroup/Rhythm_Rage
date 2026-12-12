@@ -264,3 +264,14 @@ button { font-family: inherit; cursor: pointer; }
 .controls-card .bind.fixed { display: inline-block; cursor: default; opacity: 0.6; }
 .controls-card .remap-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0; min-height: 28px; }
 .controls-card .remap-msg { color: var(--silver); font-size: 13px; }
+/* Personal pack (local only) */
+img.portrait { object-fit: cover; object-position: 50% 20%; background: #08090d; }
+.select-grid.compact { grid-template-columns: repeat(9, 78px); gap: 6px; bottom: 84px; left: auto; right: 24px; transform: none; }
+.select-grid.compact .tile { width: 78px; height: 96px; }
+.select-grid.compact .tile .portrait { height: 76px; }
+.select-grid.compact .tile-name { font-size: 9px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 4px 0; }
+.side-panel { position: relative; }
+.side-art { position: absolute; top: 64px; height: 34vh; max-height: 300px; pointer-events: none; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.6)); border-radius: 4px; }
+.side-art.left { left: 8px; }
+.side-art.right { right: 8px; }
+img.vs-art { object-fit: contain; object-position: 50% 100%; background: transparent; }

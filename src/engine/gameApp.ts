@@ -6,6 +6,7 @@ import { MatchSession, type MatchOptions } from '../game-modes/matchSession';
 import { loadSettings, saveSettings, type Settings } from '../settings/settings';
 import { loadProgress, recordMatch, saveProgress, type Progress } from '../progression/progression';
 import { PLAYABLE } from '../data/fighters';
+import { loadPersonalPack } from '../personal/personalPack';
 import type { FighterDef } from '../combat/types';
 import { RAGE_HEALTH_THRESHOLD } from '../combat/constants';
 
@@ -45,6 +46,7 @@ export class GameApp {
     this.input.attach();
     this.input.deadzone = this.settings.deadzone;
     this.applyBindings();
+    await loadPersonalPack();
     this.applyAudioSettings();
     this.renderer = await BattleRenderer.create(canvas, this.settings);
     onProgress(0.55, 'Building The Underground');

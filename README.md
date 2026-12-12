@@ -87,6 +87,14 @@ bash tools/character-builder/fetch-sources.sh   # sparse-clones the CC0 sources 
 node tools/character-builder/build.mjs          # writes public/assets/characters/*.glb, animations and src/data/characterModels.generated.json
 ```
 
+## Personal pack (local play only)
+
+You can re-skin the roster for your own private play with 2D art: unzip a pack so you have `personal-pack/manifest.json` next to `package.json`, then run `npm run dev` and open http://localhost:5173. Each entry appears on character select with its own name, portrait and pose art, and plays exactly like the existing fighter it names as `base` (same 3D model and moves).
+
+- `personal-pack/` is git-ignored and served only by the local dev/preview server. It is never bundled into `dist/` or deployed.
+- Manifest format: `{ "entries": [{ "id": "nova", "name": "Nova", "base": "empress", "portrait": "nova/portrait.jpg", "art": ["nova/pose1.jpg"] }] }` (paths are inside the pack folder; jpg/png/webp).
+- Only use art you have the right to use; do not share builds or screenshots that contain other people's likenesses without permission.
+
 ## Deployment (Vercel or any static host)
 
 `npm run build` produces a static `dist/` folder with relative asset paths. `vercel.json` is included: import the repository in Vercel, or run `npx vercel` and accept the detected settings. No environment variables, servers, databases or paid APIs are required.

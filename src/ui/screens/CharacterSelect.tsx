@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { app } from '../../engine/gameApp';
 import { useMenuNav } from '../hooks';
 import { Portrait } from '../Portrait';
@@ -7,11 +7,10 @@ import { DIFFICULTIES } from '../../ai/cpu';
 import { ARENAS } from '../../data/arenas';
 import type { FighterDef, FighterStats } from '../../combat/types';
 import { audio } from '../../audio/audioEngine';
+import { personalArt } from '../../personal/personalPack';
 
 export type SelectMode = 'cpu' | 'versus' | 'training';
 
-const COLS = 4;
-const TILES = [...ROSTER.map((r) => r.id), 'random'];
 
 export function CharacterSelect({ mode }: { mode: SelectMode }) {
   const [phase, setPhase] = useState<'p1' | 'p2' | 'options' | 'vs'>('p1');
@@ -23,6 +22,9 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   const [optRow, setOptRow] = useState(0);
   const who = phase === 'p1' ? 0 : 1;
 
+  // Computed here (not at module load) so a personal pack loaded at startup is included.
+  const TILES = useMemo(() => [...ROSTER.map((r) => r.id), 'random'], []);
+  const COLS = TILES.length > 8 ? 9 : 4;
   const hoveredId = TILES[cursor];
   const hovered = ROSTER.find((r) => r.id === hoveredId);
   const hoveredDef = hovered?.def;
@@ -143,7 +145,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
         <SidePanel label="PLAYER 1" def={picks[0] ?? (phase === 'p1' ? hoveredDef ?? null : null)} active={phase === 'p1'} costume={costumes[0]} side="left" />
         <SidePanel label={p2Label} def={picks[1] ?? (phase === 'p2' ? hoveredDef ?? null : null)} active={phase === 'p2'} costume={costumes[1]} side="right" />
       </div>
-      <div className="select-grid">
+      <div className={`select-grid ${COLS > 4 ? 'compact' : ''}`}>
         {TILES.map((id, k) => {
           const r = ROSTER.find((x) => x.id === id);
           const locked = id !== 'random' && !r?.def?.playable;
@@ -214,12 +216,12 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       {phase === 'vs' && picks[0] && picks[1] && (
         <div className="vs-splash">
           <div className="vs-left">
-            <Portrait id={picks[0].id} />
+            <VsArt id={picks[0].id} />
             <div className="vs-name">{picks[0].name}</div>
           </div>
           <div className="vs-mark">VS</div>
           <div className="vs-right">
-            <Portrait id={picks[1].id} flip />
+            <VsArt id={picks[1].id} flip />
             <div className="vs-name">{picks[1].name}</div>
           </div>
           <div className="vs-arena">{ARENAS[arena].name.toUpperCase()}</div>
@@ -231,13 +233,23 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
 }
 
 function SidePanel({ label, def, active, costume, side }: { label: string; def: FighterDef | null; active: boolean; costume: number; side: 'left' | 'right' }) {
+  const pp = personalArt(def?.id);
   return (
     <div className={`side-panel ${side} ${active ? 'active' : ''}`}>
+      {pp?.art[0] && <img className={`side-art ${side}`} src={pp.art[0]} alt="" draggable={false} />}
       <div className="side-label">{label}</div>
       <div className="side-name">{def?.name ?? '—'}</div>
       {def && <div className="side-costume">{def.costumes[costume]?.name}</div>}
     </div>
   );
+}
+
+/** VS screen art: the personal pack's action pose when there is one, else the portrait. */
+function VsArt({ id, flip = false }: { id: string; flip?: boolean }) {
+  const pp = personalArt(id);
+  const src = pp?.art[pp.art.length - 1];
+  if (!src) return <Portrait id={id} flip={flip} />;
+  return <img className="portrait vs-art" src={src} alt="" draggable={false} style={flip ? { transform: 'scaleX(-1)' } : undefined} />;
 }
 
 function OptRow({ label, value, active, onPrev, onNext }: { label: string; value: string; active: boolean; onPrev: () => void; onNext: () => void }) {
