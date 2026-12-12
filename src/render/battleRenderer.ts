@@ -8,7 +8,7 @@ import { MODEL_REGISTRY } from '../characters/modelRegistry';
 import { createStudioEnvironment } from './studioEnvironment';
 import { FinalNoteDirector } from './finalNoteDirector';
 import type { FinaleState } from '../game-modes/matchSession';
-import { buildUnderground, type Arena } from '../arenas/underground';
+import { buildArena, type Arena } from '../arenas';
 import { FightCamera, type CameraMode } from '../camera/fightCamera';
 import { CombatEffects } from '../effects/combatEffects';
 import type { AnimInput } from '../animations/poses';
@@ -31,6 +31,7 @@ export class BattleRenderer {
   readonly camera: FightCamera;
   readonly backend: RendererInfo['backend'];
   arena: Arena;
+  private arenaId = 'underground';
   effects: CombatEffects;
   rigs: [CharacterView, CharacterView] | null = null;
   /** Bumped whenever the fighter pair changes, so late model loads are discarded. */
@@ -58,7 +59,7 @@ export class BattleRenderer {
     this.scene.skipPointerMovePicking = true;
     this.camera = new FightCamera(this.scene);
     this.scene.environmentTexture = createStudioEnvironment(this.scene);
-    this.arena = buildUnderground(this.scene, settings.graphics);
+    this.arena = buildArena(this.arenaId, this.scene, settings.graphics);
     this.effects = new CombatEffects(this.scene, settings.graphics === 'low');
     this.finale = new FinalNoteDirector(this.scene);
     this.applySettings(settings);
@@ -107,9 +108,7 @@ export class BattleRenderer {
       this.setFighters(a, b, c, d);
     }
     if (qualityChanged) {
-      this.arena.dispose();
-      this.arena = buildUnderground(this.scene, s.graphics);
-      this.registerRigMeshes();
+      this.rebuildArena();
     }
     // Glow / bloom
     if (s.graphics !== 'low' && s.bloom) {
@@ -185,6 +184,20 @@ export class BattleRenderer {
       );
     });
     this.modelsReady = Promise.all(loads).then(() => undefined);
+  }
+
+  /** Switches the stage (no-op if it is already showing). */
+  setArena(id: string): void {
+    if (id === this.arenaId) return;
+    this.arenaId = id;
+    this.rebuildArena();
+  }
+
+  private rebuildArena(): void {
+    if (this.finale.active) this.finale.end();
+    this.arena.dispose();
+    this.arena = buildArena(this.arenaId, this.scene, this.settings.graphics);
+    this.registerRigMeshes();
   }
 
   private registerRigMeshes(): void {

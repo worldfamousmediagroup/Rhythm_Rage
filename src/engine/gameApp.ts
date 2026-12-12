@@ -154,6 +154,10 @@ export class GameApp {
     this.renderer?.setFighters(a, ca, b, cb);
   }
 
+  previewArena(id: string): void {
+    this.renderer?.setArena(id);
+  }
+
   startMatch(opts: MatchOptions): void {
     this.endSession();
     const s = new MatchSession(opts);
@@ -165,6 +169,7 @@ export class GameApp {
     this.session = s;
     this.resultRecorded = false;
     this.lastResult = null;
+    this.renderer!.setArena(opts.arena ?? 'underground');
     this.renderer!.setFighters(opts.p1, opts.costumes[0], opts.p2, opts.costumes[1]);
     this.renderer!.showHitboxes = false;
     this.screen = 'battle';

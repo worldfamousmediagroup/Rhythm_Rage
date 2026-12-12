@@ -31,6 +31,8 @@ export interface MatchOptions {
   roundsToWin: number;
   roundSeconds: number;
   seed?: number;
+  /** Stage id (src/arenas). Purely visual: the simulation is identical on every stage. */
+  arena?: string;
 }
 
 export interface Callout {

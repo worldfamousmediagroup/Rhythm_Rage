@@ -34,6 +34,11 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
     app.previewFighters(a, costumes[0], b, costumes[1]);
   }, [phase, hoveredDef, picks, costumes]);
 
+  // Show the highlighted stage behind the select screen (only stages that exist).
+  useEffect(() => {
+    if (ARENAS[arena].playable) app.previewArena(ARENAS[arena].id);
+  }, [arena]);
+
   const pick = () => {
     let def: FighterDef | undefined;
     if (hoveredId === 'random') def = PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)];
@@ -73,6 +78,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
         roundsToWin: app.settings.roundsToWin,
         roundSeconds: app.settings.roundSeconds,
         seed: Math.floor(Math.random() * 1e9),
+        arena: ARENAS[arena].id,
       });
     }, 1700);
   };
