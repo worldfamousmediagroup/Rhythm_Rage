@@ -95,6 +95,10 @@ export function App() {
 
 function Title() {
   useEffect(() => {
+    // Browsers only allow audio to start inside a user gesture handler.
+    const gesture = () => audio.unlock();
+    window.addEventListener('keydown', gesture, { once: true });
+    window.addEventListener('pointerdown', gesture, { once: true });
     let raf = 0;
     const poll = () => {
       const p = app.input.takeAnyPress();
@@ -113,7 +117,11 @@ function Title() {
       app.go('menu');
     };
     raf = requestAnimationFrame(poll);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', gesture);
+      window.removeEventListener('pointerdown', gesture);
+    };
   }, []);
   return (
     <div className="title-screen" data-testid="title">
