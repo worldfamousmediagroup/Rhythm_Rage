@@ -1,6 +1,7 @@
 import generated from '../data/characterModels.generated.json';
 import type { ClipConfig, ClipInfo } from '../animations/clipSelect';
 import { CREATOR_PACK } from '../data/fighters/creator';
+import { PRIVATE_LEGENDS } from '../data/fighters/privateLegends';
 
 /**
  * Character model registry: the swappable part of the character pipeline.
@@ -70,6 +71,8 @@ export const MODEL_REGISTRY: Record<string, ModelEntry> = {
   ...(CREATOR_PACK
     ? { [CREATOR_PACK.legendary.model]: { ...CREATOR_PACK.model, materialSlots: Object.fromEntries(CREATOR_PACK.model.materials.map((m) => [m, [m]])) } }
     : {}),
+  // other private legendary fighters (private build only)
+  ...Object.fromEntries(PRIVATE_LEGENDS.map((l) => [l.def.model, { ...l.model, materialSlots: Object.fromEntries(l.model.materials.map((m) => [m, [m]])) }])),
 };
 
 /** R&B Legends models: every material is its own costume colour slot (slot name = material name). */

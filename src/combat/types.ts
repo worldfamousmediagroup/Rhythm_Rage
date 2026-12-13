@@ -103,6 +103,8 @@ export interface MoveData {
   /** Temporary power-up on the first active frame (does not stack; limited uses per round). */
   empower?: { frames: number; damageMul: number; damageReduction: number; usesPerRound: number };
   /** Render hints: energy effect and sound cue keys. */
+  /** On a clean hit: the defender cannot walk, dash or jump for this many frames (blocking and attacking still work). */
+  bind?: number;
   fx?: string;
   sfx?: string;
 }
@@ -118,6 +120,8 @@ export interface ProjectileData {
   hitstop: number;
   pushback: number;
   guardDamage: number;
+  /** See MoveData.bind. */
+  bind?: number;
 }
 
 export interface FighterStats {
@@ -211,6 +215,8 @@ export interface LegendProfile {
   guardRegenMul?: number;
   /** Beautiful Scars: a share of damage taken becomes Rhythm Meter, capped per round. */
   scars?: { ratio: number; capPerRound: number };
+  /** Last-stand passive: extra damage reduction while health is at or below `threshold` (fraction of max). */
+  lastStand?: { threshold: number; damageReduction: number; guardRegenMul?: number };
 }
 
 /** A documented combo route (move ids, executed with the chain / cancel rules). */
@@ -314,7 +320,7 @@ export type SimEvent =
   | { type: 'special'; player: number; moveId: string; super: boolean }
   | { type: 'armor'; player: number; x: number; y: number }
   | { type: 'counter'; player: number; moveId: string; x: number; y: number }
-  | { type: 'ability'; player: number; moveId: string }
+  | { type: 'ability'; player: number; moveId: string; kind?: 'bind' }
   | { type: 'teleport'; player: number; x: number }
   | { type: 'meterLevel'; player: number; level: number }
   | { type: 'roundStart'; round: number }

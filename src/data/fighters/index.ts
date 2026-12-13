@@ -1,5 +1,6 @@
 import type { FighterDef } from '../../combat/types';
 import { CREATOR_PACK } from './creator';
+import { PRIVATE_LEGENDS } from './privateLegends';
 import { GRAVITY_X, MISS_VOLTAGE, MOON_PHANTOM, QUEEN_SOLARA, SHADOW_ANGEL, TITAN_SOUL } from './legends';
 
 /**
@@ -29,6 +30,8 @@ export interface RosterEntry {
   creator?: boolean;
   /** Playable stand-in: this fighter's name and art on a finished fighter's moves and 3D body, until their own kit is built. */
   standIn?: { base: string };
+  /** A private legendary fighter (see privateLegends.ts). */
+  privateLegend?: boolean;
 }
 
 const e = (id: string, name: string, gender: 'male' | 'female', archetype: string, superName: string, def?: FighterDef, art = true): RosterEntry => ({
@@ -69,6 +72,9 @@ export const ROSTER: RosterEntry[] = [
     ? [{ id: CREATOR_PACK.id, name: CREATOR_PACK.legendary.name, gender: CREATOR_PACK.legendary.gender, archetype: CREATOR_PACK.legendary.archetype ?? 'Legendary',
         superName: CREATOR_PACK.legendary.signature, def: CREATOR_PACK.legendary, art: true, secret: true, creator: true } satisfies RosterEntry]
     : []),
+  // other private legendary fighters (private build only), selectable by everyone
+  ...PRIVATE_LEGENDS.map((l): RosterEntry => ({ id: l.def.id, name: l.def.name, gender: l.def.gender, archetype: l.def.archetype ?? 'Legendary',
+    superName: l.def.signature, def: l.def, art: true, privateLegend: true })),
   // stand-ins: playable now with a finished fighter's kit until their own is built
   standIn('silk-dynasty', 'SILK DYNASTY', 'male', 'Smooth counter-fighter', 'Velvet Impact', MOON_PHANTOM),
   standIn('royal-vex', 'ROYAL VEX', 'male', 'Showman striker', 'Royal Thunder', GRAVITY_X, false),
@@ -93,7 +99,7 @@ export const ROSTER: RosterEntry[] = [
 ];
 
 /** The fully built fighters (no stand-ins, no creator). */
-export const PLAYABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable && !r.creator && !r.standIn).map((r) => r.def!);
+export const PLAYABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable && !r.creator && !r.standIn && !r.privateLegend).map((r) => r.def!);
 /** Everything a player can pick right now, stand-ins included (the creator is added once unlocked). */
 export const SELECTABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable && !r.creator).map((r) => r.def!);
 
@@ -109,5 +115,7 @@ export function rosterArt(id: string | undefined): { portrait: string; full: str
   if (!r?.art) return undefined;
   const base = import.meta.env.BASE_URL;
   if (r.creator && CREATOR_PACK) return { portrait: base + CREATOR_PACK.portrait, full: base + CREATOR_PACK.art };
+  const pl = r.privateLegend ? PRIVATE_LEGENDS.find((l) => l.def.id === r.id) : undefined;
+  if (pl) return { portrait: base + pl.portrait, full: base + pl.art };
   return { portrait: `${base}assets/portraits/${r.id}.jpg`, full: `${base}assets/art/${r.id}.jpg` };
 }

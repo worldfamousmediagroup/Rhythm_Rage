@@ -283,14 +283,15 @@ export class Simulation {
     const normal = this.readNormal(f, down, fwd);
     if (normal) return this.startMove(f, normal);
 
-    if (buf.isHeld(Btn.Up)) {
+    const bound = f.bound > 0;
+    if (buf.isHeld(Btn.Up) && !bound) {
       f.jumpDir = fwd ? 1 : back ? -1 : 0;
       f.setState('jumpSquat');
       f.crouching = false;
       return;
     }
 
-    if (buf.dashRequest !== 0 && !down && !buf.isHeld(Btn.Block)) {
+    if (buf.dashRequest !== 0 && !down && !buf.isHeld(Btn.Block) && !bound) {
       f.dashDir = buf.dashRequest;
       f.setState(buf.dashRequest === 1 ? 'dashF' : 'dashB');
       f.crouching = false;
@@ -309,8 +310,8 @@ export class Simulation {
       return;
     }
     f.crouching = false;
-    if (fwd) f.setState('walkF');
-    else if (back) f.setState('walkB');
+    if (fwd && !bound) f.setState('walkF');
+    else if (back && !bound) f.setState('walkB');
     else f.setState('idle');
   }
 
@@ -751,7 +752,7 @@ export class Simulation {
         const asMove: MoveData = {
           id: 'projectile', name: 'Projectile', kind: 'special', anim: '', startup: 0, active: 1, recovery: 0,
           damage: p.data.damage, chip: p.data.chip, hitstun: p.data.hitstun, blockstun: p.data.blockstun, hitstop: p.data.hitstop,
-          pushback: p.data.pushback, level: 'mid', hitbox: p.data.box, meterGain: 10, guardDamage: p.data.guardDamage,
+          pushback: p.data.pushback, level: 'mid', hitbox: p.data.box, meterGain: 10, guardDamage: p.data.guardDamage, bind: p.data.bind,
         };
         this.applyStrike(att, def, asMove, def.state === 'attack' && def.movePhase !== 'recovery', p.x, p.y + p.data.box.y + p.data.box.h / 2, Math.sign(p.vx) as 1 | -1);
       }
@@ -777,7 +778,9 @@ export class Simulation {
   private damageMul(att: Fighter, def: Fighter): number {
     const out = (att.rage > 0 ? (att.def.rageMode?.damageMul ?? C.RAGE_DAMAGE_MUL) : 1) * (att.def.legend?.damageMul ?? 1) * (att.buff > 0 ? att.buffDamageMul : 1);
     // Damage reductions add up but are capped so nothing becomes invulnerable.
-    const red = Math.min(0.5, (def.def.legend?.damageReduction ?? 0) + (def.buff > 0 ? def.buffReduction : 0) + (def.rage > 0 ? def.def.rageMode?.damageReduction ?? 0 : 0));
+    const ls = def.def.legend?.lastStand;
+    const lastStand = ls && def.health / def.maxHealth <= ls.threshold ? ls.damageReduction : 0;
+    const red = Math.min(0.5, (def.def.legend?.damageReduction ?? 0) + lastStand + (def.buff > 0 ? def.buffReduction : 0) + (def.rage > 0 ? def.def.rageMode?.damageReduction ?? 0 : 0));
     return out * def.def.physics.defenseMul * (1 - red);
   }
 
@@ -875,6 +878,10 @@ export class Simulation {
       def.stun = stun;
     }
     this.applyPush(att, def, m.pushback, dir);
+    if (m.bind) {
+      def.bound = Math.max(def.bound, m.bind);
+      this.events.push({ type: 'ability', player: att.idx, moveId: m.id, kind: 'bind' });
+    }
 
     const gain = m.meterGain * (onBeat ? C.ON_BEAT_METER_MUL : 1) * (att.rage > 0 ? (att.def.rageMode?.meterMul ?? 1.5) : 1) * (att.def.tuning?.meterGainMul ?? 1);
     this.gainMeter(att, gain);
@@ -903,6 +910,7 @@ export class Simulation {
   private postFrame(f: Fighter): void {
     if (f.rage > 0) f.rage--;
     if (f.buff > 0) f.buff--;
+    if (f.bound > 0) f.bound--;
     if (f.state !== 'blockstun' && f.state !== 'block') {
       f.guardIdle++;
       if (f.guardIdle > C.GUARD_REGEN_DELAY) f.guard = Math.min(C.GUARD_MAX, f.guard + C.GUARD_REGEN * (f.def.legend?.guardRegenMul ?? 1));

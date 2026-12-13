@@ -56,15 +56,18 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
     if (ARENAS[arena].playable && ARENAS[arena].id !== RANDOM_ARENA) app.previewArena(ARENAS[arena].id);
   }, [arena]);
 
-  const pick = () => {
+  // `k` is the tile to pick (a click or tap passes its own tile, so touch screens without hover pick the right fighter).
+  const pick = (k = cursor) => {
+    const id = TILES[k];
+    const entry = ROSTER.find((r) => r.id === id);
     let def: FighterDef | undefined;
-    if (hoveredId === 'random') def = SELECTABLE[Math.floor(Math.random() * SELECTABLE.length)];
-    else def = isLocked(hoveredId) ? undefined : creatorEntryDef(hovered);
+    if (id === 'random') def = SELECTABLE[Math.floor(Math.random() * SELECTABLE.length)];
+    else def = isLocked(id) ? undefined : creatorEntryDef(entry);
     if (!def || !def.playable) {
       audio.play('menuBack');
       return;
     }
-    if (hovered?.creator) {
+    if (entry?.creator) {
       audio.play('super');
       // the exhibition is played at the challenge difficulty or higher
       if (exhibitionOpen) setDiff((x) => Math.max(x, CREATOR_PACK!.unlock.minDifficulty));
@@ -76,6 +79,14 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       setPhase('p2');
       setCursor(Math.min(1, PLAYABLE.length - 1));
     } else setPhase('options');
+  };
+
+  /** Go back and choose a different fighter for one side; the cursor starts on that side's current pick. */
+  const repick = (side: 0 | 1) => {
+    audio.play('menuBack');
+    const at = picks[side] ? TILES.indexOf(picks[side]!.id) : -1;
+    if (at >= 0) setCursor(at);
+    setPhase(side === 0 ? 'p1' : 'p2');
   };
 
   const cycleCostume = (dir: number) => {
@@ -140,8 +151,8 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       },
       back: () => {
         if (phase === 'p1') app.go('menu');
-        else if (phase === 'p2') setPhase('p1');
-        else if (phase === 'options') setPhase('p2');
+        else if (phase === 'p2') repick(0);
+        else if (phase === 'options') repick(1);
       },
     },
     phase !== 'vs',
@@ -181,7 +192,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
               onClick={() => {
                 if (phase === 'p1' || phase === 'p2') {
                   setCursor(k);
-                  setTimeout(pick, 0);
+                  pick(k);
                 }
               }}
               data-testid={`tile-${id}`}
@@ -237,6 +248,18 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           <div className="info-sig">{hovered.secret ? 'Locked. Coming in a later build.' : 'Coming soon. Not playable until this fighter is fully built.'}</div>
         </div>
       )}
+      {(phase === 'p2' || phase === 'options') && (
+        <div className="change-picks">
+          <button className="change-pick" onClick={() => repick(0)} data-testid="change-p1">
+            ◀ CHANGE PLAYER 1
+          </button>
+          {phase === 'options' && (
+            <button className="change-pick" onClick={() => repick(1)} data-testid="change-p2">
+              CHANGE {p2Label} ▶
+            </button>
+          )}
+        </div>
+      )}
       {phase === 'options' && (
         <div className="select-options" data-testid="match-options">
           {optRows.includes('difficulty') && (
@@ -268,7 +291,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           <div className="vs-arena">{(ARENAS.find((a) => a.id === chosenArena) ?? ARENAS[arena]).name.toUpperCase()}</div>
         </div>
       )}
-      <div className="hint select-hint">Arrows / D-pad to move · Enter / J / Cross to confirm · Esc / K / Circle to go back</div>
+      <div className="hint select-hint">Arrows / D-pad to move · Enter / J / Cross to confirm · Esc / K / Circle to go back and change your fighter</div>
     </div>
   );
 }

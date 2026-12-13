@@ -296,6 +296,10 @@ export class MatchSession {
         else if (e.super) this.callout(this.sim.fighters[e.player].def.moves[e.moveId]?.name.toUpperCase() ?? 'SUPER', side(e.player), '#D4AF37');
         break;
       case 'ability': {
+        if (e.kind === 'bind') {
+          this.callout('BOUND', side(1 - e.player), '#D4AF37', 'NO MOVEMENT');
+          break;
+        }
         const m = this.sim.fighters[e.player].def.moves[e.moveId];
         if (m) this.callout(m.name.toUpperCase(), side(e.player), '#D4AF37', m.heal ? 'HEALTH RESTORED' : m.empower ? 'POWER UP' : undefined);
         break;

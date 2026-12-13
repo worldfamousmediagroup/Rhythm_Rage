@@ -48,6 +48,8 @@ export class Fighter {
   rageUsed = false;
   /** Empower ability (Self-Made): frames left and its multipliers. */
   buff = 0;
+  /** Frames left of a movement bind (cannot walk, dash or jump). */
+  bound = 0;
   buffDamageMul = 1;
   buffReduction = 0;
   /** Beautiful Scars meter gained this round. */
@@ -167,6 +169,7 @@ export class Fighter {
     this.rage = 0;
     this.rageUsed = false;
     this.buff = 0;
+    this.bound = 0;
     this.buffDamageMul = 1;
     this.buffReduction = 0;
     this.scarsGained = 0;

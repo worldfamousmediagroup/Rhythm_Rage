@@ -188,3 +188,32 @@ test('The Recording Studio can be picked and a match starts there', async ({ pag
   expect(await page.evaluate(() => (window as any).__rr.renderer.arena.id)).toBe('studio');
   expect(errors).toEqual([]);
 });
+
+test('a picked fighter can be changed before the fight (button, tap and Esc)', async ({ page }) => {
+  const errors = await boot(page);
+  await press(page, 'Enter');
+  await expect(page.getByTestId('main-menu')).toBeVisible();
+  await pressUntil(page, 'Enter', 'character-select'); // Play Now
+  await page.waitForTimeout(1500);
+  await press(page, 'Enter', 1500); // P1
+  await press(page, 'Enter', 1500); // CPU
+  await expect(page.getByTestId('match-options')).toBeVisible();
+  const p1Name = page.locator('.side-panel.left .side-name');
+  const before = await p1Name.textContent();
+  // change Player 1 with the on-screen button, then tap a different fighter
+  await page.getByTestId('change-p1').click();
+  await expect(page.getByTestId('match-options')).toBeHidden();
+  await page.getByTestId('tile-miss-voltage').click();
+  await expect(p1Name).toHaveText('MISS VOLTAGE');
+  expect(before).not.toBe('MISS VOLTAGE');
+  await page.getByTestId('tile-titan-soul').click(); // CPU
+  await expect(page.getByTestId('match-options')).toBeVisible();
+  await expect(page.locator('.side-panel.right .side-name')).toHaveText('TITAN SOUL');
+  // Esc goes back to the CPU pick, keeping Player 1
+  await press(page, 'Escape');
+  await expect(page.getByTestId('match-options')).toBeHidden();
+  await page.getByTestId('tile-shadow-angel').click();
+  await expect(page.locator('.side-panel.right .side-name')).toHaveText('SHADOW ANGEL');
+  await expect(p1Name).toHaveText('MISS VOLTAGE');
+  expect(errors).toEqual([]);
+});

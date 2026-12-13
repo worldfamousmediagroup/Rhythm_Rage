@@ -326,6 +326,33 @@ export class BattleRenderer {
         fx.spark('debris', hx, y + 0.1, -0.2, 90);
         this.camera.shake(0.1);
         break;
+      case 'rose-strike':
+        fx.spark('crimson', hx, y + 1.25, -0.2, 40);
+        fx.spark('gold', hx, y + 1.25, -0.2, 20);
+        break;
+      case 'rose-petals':
+        fx.spark('crimson', hx, y + 1.0, -0.2, 60);
+        break;
+      case 'gold-chains':
+        fx.spark('gold', hx, y + 0.9, -0.2, 70);
+        fx.shockwave(hx, [1, 0.78, 0.3], 1.6);
+        break;
+      case 'rose-shield':
+        fx.spark('gold', x, y + 1.1, -0.2, 60);
+        fx.spark('crimson', x, y + 1.1, -0.2, 40);
+        fx.shockwave(x, [1, 0.6, 0.55], 1.4);
+        break;
+      case 'gold-lightning':
+        fx.spark('gold', hx, y + 1.6, -0.2, 90);
+        fx.shockwave(hx, [1, 0.8, 0.3], 2.2);
+        break;
+      case 'royal-super':
+        fx.spark('crimson', hx, y + 1.0, -0.2, 110);
+        fx.spark('gold', hx, y + 1.3, -0.2, 90);
+        fx.shockwave(hx, [1, 0.55, 0.5], 4.5);
+        fx.shockwave(hx, [1, 0.78, 0.3], 3);
+        this.camera.shake(0.08);
+        break;
       default:
         break;
     }
