@@ -44,6 +44,12 @@ export interface ClipConfig {
 
 const F = 60; // simulation frames per second
 
+/**
+ * Measured peak-extension times (seconds) for clips whose automatic contact detection picked the wrong
+ * moment (the builder found the foot's farthest point during the recoil, not the kick). Checked by eye.
+ */
+export const CONTACT_FIX: Record<string, number> = { kickFront: 0.48, kickRound: 0.48, kickSpin: 0.6, airKick: 0.53 };
+
 export function selectClip(i: AnimInput, clips: Record<string, ClipInfo>, cfg: ClipConfig = {}): ClipChoice {
   const c = i.override && clips[i.override.clip] ? { clip: i.override.clip, t: i.override.t, fade: i.override.fade ?? 0.25 } : chooseClip(i, clips, cfg);
   const d = clips[c.clip]?.duration ?? 0;
@@ -128,11 +134,14 @@ function attackClip(i: AnimInput, clips: Record<string, ClipInfo>, cfg: ClipConf
   const S = Math.max(1, m.startup);
   const A = Math.max(1, m.active);
   const R = Math.max(1, m.recovery);
-  const contact = info.contact ?? info.duration * 0.4;
+  const contact = Math.min(info.duration, CONTACT_FIX[clip] ?? info.contact ?? info.duration * 0.4);
   const after = Math.min(info.duration, contact + Math.min(0.06, (info.duration - contact) * 0.15));
+  // Hold the fully extended pose through the active frames and the first part of recovery,
+  // so a kick or punch reads on screen instead of flashing by in two or three frames.
+  const hold = Math.min(R - 1, Math.max(4, Math.round(R * 0.35)));
   let t: number;
   if (f <= S) t = contact * (f / S);
-  else if (f <= S + A) t = contact + (after - contact) * ((f - S) / A);
-  else t = after + (info.duration - after) * Math.min(1, (f - S - A) / R);
+  else if (f <= S + A + hold) t = contact + (after - contact) * Math.min(1, (f - S) / (A + hold));
+  else t = after + (info.duration - after) * Math.min(1, (f - S - A - hold) / Math.max(1, R - hold));
   return { clip, t, fade: 0.04 };
 }
