@@ -27,11 +27,34 @@ export interface RosterEntry {
   secret?: boolean;
   /** The owner's legendary creator fighter: selectable only once unlocked (see progression). */
   creator?: boolean;
+  /** Playable stand-in: this fighter's name and art on a finished fighter's moves and 3D body, until their own kit is built. */
+  standIn?: { base: string };
 }
 
 const e = (id: string, name: string, gender: 'male' | 'female', archetype: string, superName: string, def?: FighterDef, art = true): RosterEntry => ({
   id, name, gender, archetype, superName, def, art,
 });
+
+/**
+ * Stand-in kit: a not-yet-built fighter plays with a finished fighter's move set and 3D body, under their
+ * own name, portrait and super name. Clearly labelled STAND-IN everywhere so nobody mistakes it for the
+ * fighter's real kit.
+ */
+function standIn(id: string, name: string, gender: 'male' | 'female', archetype: string, superName: string, base: FighterDef, art = true): RosterEntry {
+  const moves = Object.fromEntries(Object.entries(base.moves).map(([k, m]) => [k, k === 'super' ? { ...m, name: superName } : m]));
+  const def: FighterDef = {
+    ...base,
+    id,
+    name,
+    title: `Stand-in kit: plays as ${base.name}`,
+    style: archetype,
+    signature: superName,
+    bio: `STAND-IN. ${name}'s own moves, model and voice are not built yet, so this version borrows ${base.name}'s fighting style and 3D body.`,
+    moves,
+    playable: true,
+  };
+  return { id, name, gender, archetype, superName, def, art, standIn: { base: base.name } };
+}
 
 export const ROSTER: RosterEntry[] = [
   // the first six (playable)
@@ -46,34 +69,36 @@ export const ROSTER: RosterEntry[] = [
     ? [{ id: CREATOR_PACK.id, name: CREATOR_PACK.legendary.name, gender: CREATOR_PACK.legendary.gender, archetype: CREATOR_PACK.legendary.archetype ?? 'Legendary',
         superName: CREATOR_PACK.legendary.signature, def: CREATOR_PACK.legendary, art: true, secret: true, creator: true } satisfies RosterEntry]
     : []),
-  // coming soon
-  e('silk-dynasty', 'SILK DYNASTY', 'male', 'Smooth counter-fighter', 'Velvet Impact'),
-  e('royal-vex', 'ROYAL VEX', 'male', 'Showman striker', 'Royal Thunder', undefined, false),
-  e('mr-suave', 'MR. SUAVE', 'male', 'Counter specialist', 'Midnight Counter'),
-  e('lyrik', 'LYRIK', 'male', 'Combo technician', 'Rhythm Rush'),
-  e('bass-king', 'BASS KING', 'male', 'Shockwave bruiser', 'Bassquake'),
-  e('tru-flame', 'TRU FLAME', 'male', 'Fire rushdown', 'Inferno Rush'),
-  e('nocturne', 'NOCTURNE', 'male', 'Night stalker', 'Nightfall'),
-  e('rebel-swing', 'REBEL SWING', 'male', 'Brawler', 'Rebel Strike'),
-  e('gold-rush', 'GOLD RUSH', 'male', 'Power puncher', 'Golden Impact'),
-  e('crimson-vixen', 'CRIMSON VIXEN', 'female', 'Aggressive kicker', 'Crimson Storm'),
-  e('lady-triumph', 'LADY TRIUMPH', 'female', 'Resilient all-rounder', 'Soul Survivor'),
-  e('velocity', 'VELOCITY', 'female', 'Speed kicker', 'Velocity Kick'),
-  e('velvet-noir', 'VELVET NOIR', 'female', 'Seductive trickster', 'Midnight Embrace'),
-  e('ivory-soul', 'IVORY SOUL', 'female', 'Graceful zoner', 'Harmony Shock'),
-  e('harmony', 'HARMONY', 'female', 'Sonic zoner', 'Sonic Wave'),
-  e('reign', 'REIGN', 'female', 'Royal powerhouse', 'Royal Impact'),
-  e('nova-soul', 'NOVA SOUL', 'female', 'Cosmic mixup', 'Cosmic Shift'),
-  e('lady-thunder', 'LADY THUNDER', 'female', 'Vocal powerhouse', 'Vocal Thunder'),
+  // stand-ins: playable now with a finished fighter's kit until their own is built
+  standIn('silk-dynasty', 'SILK DYNASTY', 'male', 'Smooth counter-fighter', 'Velvet Impact', MOON_PHANTOM),
+  standIn('royal-vex', 'ROYAL VEX', 'male', 'Showman striker', 'Royal Thunder', GRAVITY_X, false),
+  standIn('mr-suave', 'MR. SUAVE', 'male', 'Counter specialist', 'Midnight Counter', MOON_PHANTOM),
+  standIn('lyrik', 'LYRIK', 'male', 'Combo technician', 'Rhythm Rush', GRAVITY_X),
+  standIn('bass-king', 'BASS KING', 'male', 'Shockwave bruiser', 'Bassquake', TITAN_SOUL),
+  standIn('tru-flame', 'TRU FLAME', 'male', 'Fire rushdown', 'Inferno Rush', GRAVITY_X),
+  standIn('nocturne', 'NOCTURNE', 'male', 'Night stalker', 'Nightfall', MOON_PHANTOM),
+  standIn('rebel-swing', 'REBEL SWING', 'male', 'Brawler', 'Rebel Strike', TITAN_SOUL),
+  standIn('gold-rush', 'GOLD RUSH', 'male', 'Power puncher', 'Golden Impact', TITAN_SOUL),
+  standIn('crimson-vixen', 'CRIMSON VIXEN', 'female', 'Aggressive kicker', 'Crimson Storm', MISS_VOLTAGE),
+  standIn('lady-triumph', 'LADY TRIUMPH', 'female', 'Resilient all-rounder', 'Soul Survivor', SHADOW_ANGEL),
+  standIn('velocity', 'VELOCITY', 'female', 'Speed kicker', 'Velocity Kick', MISS_VOLTAGE),
+  standIn('velvet-noir', 'VELVET NOIR', 'female', 'Seductive trickster', 'Midnight Embrace', SHADOW_ANGEL),
+  standIn('ivory-soul', 'IVORY SOUL', 'female', 'Graceful zoner', 'Harmony Shock', QUEEN_SOLARA),
+  standIn('harmony', 'HARMONY', 'female', 'Sonic zoner', 'Sonic Wave', QUEEN_SOLARA),
+  standIn('reign', 'REIGN', 'female', 'Royal powerhouse', 'Royal Impact', QUEEN_SOLARA),
+  standIn('nova-soul', 'NOVA SOUL', 'female', 'Cosmic mixup', 'Cosmic Shift', SHADOW_ANGEL),
+  standIn('lady-thunder', 'LADY THUNDER', 'female', 'Vocal powerhouse', 'Vocal Thunder', QUEEN_SOLARA),
   // secret final boss
   { id: 'the-executive', name: 'THE EXECUTIVE', gender: 'male', archetype: 'Final boss', superName: 'Hostile Takeover', secret: true },
 ];
 
-/** Always-available fighters (the creator is added to selection only once unlocked). */
-export const PLAYABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable && !r.creator).map((r) => r.def!);
+/** The fully built fighters (no stand-ins, no creator). */
+export const PLAYABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable && !r.creator && !r.standIn).map((r) => r.def!);
+/** Everything a player can pick right now, stand-ins included (the creator is added once unlocked). */
+export const SELECTABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable && !r.creator).map((r) => r.def!);
 
 export function getFighter(id: string): FighterDef {
-  const f = PLAYABLE.find((d) => d.id === id);
+  const f = SELECTABLE.find((d) => d.id === id);
   if (!f) throw new Error(`Unknown or unavailable fighter: ${id}`);
   return f;
 }

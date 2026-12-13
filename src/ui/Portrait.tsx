@@ -15,6 +15,7 @@ export function Portrait({ id, locked = false, flip = false }: { id: string; loc
       <span className={`portrait-wrap ${locked ? 'locked' : ''}`}>
         <img className="portrait" src={art.portrait} alt="" draggable={false} style={flip ? { transform: 'scaleX(-1)' } : undefined} />
         {locked && <span className="soon">COMING SOON</span>}
+        {!locked && entry0?.standIn && <span className="soon stand-in">STAND-IN</span>}
       </span>
     );
   }

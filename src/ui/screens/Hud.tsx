@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { DummyMode } from '../../game-modes/matchSession';
 import { app } from '../../engine/gameApp';
+import { audio } from '../../audio/audioEngine';
 import { useFrame } from '../hooks';
 import { Portrait } from '../Portrait';
 import { GUARD_MAX, METER_LEVEL_NAMES, METER_MAX, METER_PER_LEVEL, RAGE_HEALTH_THRESHOLD, RAGE_COST, SUPER_COST } from '../../combat/constants';
@@ -21,6 +22,9 @@ export function Hud() {
   const training = s.opts.mode === 'training';
   return (
     <div className={`hud ${s.finale.state === 'playing' ? 'cinematic' : ''}`} data-testid="hud">
+      {now - audio.trackStartedAt < 6000 && (audio.currentTrack || audio.trackError) && (
+        <div className="now-playing" data-testid="now-playing">{audio.currentTrack ? `♪ ${audio.currentTrack}` : `♪ beat failed to load (${audio.trackError})`}</div>
+      )}
       <div className="hud-top">
         <PlayerBar f={a} side="left" label="P1" />
         <div className="hud-center">

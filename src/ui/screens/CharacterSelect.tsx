@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { app } from '../../engine/gameApp';
 import { useMenuNav } from '../hooks';
 import { Portrait } from '../Portrait';
-import { ROSTER, PLAYABLE, rosterArt } from '../../data/fighters';
+import { ROSTER, PLAYABLE, SELECTABLE, rosterArt } from '../../data/fighters';
 import { DIFFICULTIES } from '../../ai/cpu';
 import { ARENAS, RANDOM_ARENA, resolveArena } from '../../data/arenas';
 import type { FighterDef, FighterStats } from '../../combat/types';
@@ -20,7 +20,8 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   const [picks, setPicks] = useState<[FighterDef | null, FighterDef | null]>([null, null]);
   const [costumes, setCostumes] = useState<[number, number]>([0, 0]);
   const [diff, setDiff] = useState(app.settings.difficulty);
-  const [arena, setArena] = useState(0);
+  // Random Arena by default, so every fight lands somewhere different.
+  const [arena, setArena] = useState(() => Math.max(0, ARENAS.findIndex((a) => a.id === RANDOM_ARENA)));
   const [chosenArena, setChosenArena] = useState<string | null>(null);
   const [optRow, setOptRow] = useState(0);
   const who = phase === 'p1' ? 0 : 1;
@@ -57,7 +58,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
 
   const pick = () => {
     let def: FighterDef | undefined;
-    if (hoveredId === 'random') def = PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)];
+    if (hoveredId === 'random') def = SELECTABLE[Math.floor(Math.random() * SELECTABLE.length)];
     else def = isLocked(hoveredId) ? undefined : creatorEntryDef(hovered);
     if (!def || !def.playable) {
       audio.play('menuBack');
@@ -208,6 +209,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
         <div className="select-info">
           <div className="info-name">{showDef.name}</div>
           <div className="info-style">{showDef.style}</div>
+          {ROSTER.find((r) => r.id === showDef.id)?.standIn && <div className="info-sig stand-in-note">STAND-IN · {showDef.title.replace('Stand-in kit: ', '')}</div>}
           <div className="info-sig">
             SIGNATURE: <b>{showDef.signature}</b>
           </div>

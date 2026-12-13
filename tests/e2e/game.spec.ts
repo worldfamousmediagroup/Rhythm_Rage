@@ -179,7 +179,7 @@ test('The Recording Studio can be picked and a match starts there', async ({ pag
   await press(page, 'Enter', 1500); // CPU
   await expect(page.getByTestId('match-options')).toBeVisible();
   await press(page, 'ArrowDown'); // difficulty -> arena
-  await press(page, 'ArrowRight'); // The Underground -> The Recording Studio
+  await press(page, 'ArrowLeft'); // Random Arena (default) -> The Recording Studio
   await expect(page.getByTestId('match-options')).toContainText('The Recording Studio');
   await expect(page.getByTestId('match-options')).not.toContainText('COMING SOON');
   await press(page, 'Enter'); // jump to FIGHT

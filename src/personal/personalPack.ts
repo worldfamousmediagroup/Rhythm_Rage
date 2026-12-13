@@ -1,5 +1,5 @@
 import type { FighterDef } from '../combat/types';
-import { ROSTER, PLAYABLE } from '../data/fighters';
+import { ROSTER, PLAYABLE, SELECTABLE } from '../data/fighters';
 
 /**
  * Optional PERSONAL pack: 2D art (portraits and pose art) and display names that
@@ -75,6 +75,7 @@ export async function loadPersonalPack(): Promise<number> {
       const baseEntry = ROSTER.find((r) => r.def?.id === PLAYABLE.find((p) => p.model === def.model)?.id);
       ROSTER.splice(at + i, 0, { id: def.id, name: def.name, superName: def.signature, archetype: `Plays like ${baseEntry?.name ?? def.model}`, gender: baseEntry?.gender ?? 'male', def });
       PLAYABLE.push(def);
+      SELECTABLE.push(def);
     });
     return built.length;
   } catch {

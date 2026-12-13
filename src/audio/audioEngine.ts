@@ -74,6 +74,10 @@ export class AudioEngine {
   private trackToken = 0;
   /** Title of the fight beat currently playing, or null when the synth groove is playing. */
   currentTrack: string | null = null;
+  /** performance.now() when the current fight track started (for the HUD's now-playing tag). */
+  trackStartedAt = 0;
+  /** Set when a fight beat file could not be loaded (shown in the HUD instead of failing silently). */
+  trackError: string | null = null;
   volumes = { master: 0.8, music: 0.6, sfx: 0.9, announcer: 0.9, crowd: 0.6 };
   announcerVoice = true;
 
@@ -436,6 +440,8 @@ export class AudioEngine {
       this.trackSrc = src;
       this.trackGain = g;
       this.currentTrack = title;
+      this.trackStartedAt = performance.now();
+      this.trackError = null;
     });
   }
 
@@ -467,7 +473,10 @@ export class AudioEngine {
       p = fetch(url)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((ab) => ctx.decodeAudioData(ab))
-        .catch(() => {
+        .catch((err) => {
+          this.trackError = `${file.split('/').pop()}: ${err instanceof Error ? err.message : 'failed'}`;
+          this.trackStartedAt = performance.now();
+          console.warn('[music] could not load', file, err);
           return null;
         });
       this.trackCache.set(file, p);
