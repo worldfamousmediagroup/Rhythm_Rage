@@ -222,6 +222,8 @@ export class BattleRenderer {
     if (this.rigs) {
       const xs = mode === 'select' ? [-1.15, 1.15] : [-1.1, 1.1];
       this.rigs.forEach((rig, i) => {
+        // the select screen shows the fighters' full artwork instead of the 3D figures
+        rig.root.setEnabled(mode !== 'select');
         rig.root.position.set(xs[i], 0, mode === 'select' ? 0 : 0.6);
         const ang = i === 0 ? (mode === 'select' ? -0.5 : 0) : Math.PI + (mode === 'select' ? 0.5 : 0);
         rig.root.rotation.y = ang;
@@ -399,6 +401,7 @@ export class BattleRenderer {
       cur += diff * Math.min(1, dt * 18);
       this.facingAngle[i] = cur;
       rig.root.rotation.y = cur;
+      if (!rig.root.isEnabled(false)) rig.root.setEnabled(true);
       const act = fn?.actors[i];
       if (act?.pos) rig.root.position.copyFrom(act.pos);
       if (act?.yaw !== undefined) rig.root.rotation.y = act.yaw;

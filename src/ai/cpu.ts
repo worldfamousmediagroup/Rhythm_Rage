@@ -34,6 +34,8 @@ interface Observation {
   y: number;
   state: FighterStateName;
   attacking: boolean; // in startup or active frames
+  /** How many times the opponent has just repeated this move (anti-spam read). */
+  spam: number;
   level: HitLevel | null;
   airborne: boolean;
   vy: number;
@@ -67,15 +69,19 @@ export class CpuController {
     const o = sim.fighters[1 - this.idx];
     const me = sim.fighters[this.idx];
     let proj = Infinity;
+    let projSpam = 0;
     for (const p of sim.projectiles) {
       if (p.owner === this.idx) continue;
       const toward = Math.sign(me.x - p.x) === Math.sign(p.vx);
-      if (toward) proj = Math.min(proj, Math.abs(me.x - p.x));
+      if (toward) {
+        proj = Math.min(proj, Math.abs(me.x - p.x));
+        projSpam = Math.max(projSpam, p.stale ?? 0);
+      }
     }
     const phase = o.movePhase;
     this.history.push({
       x: o.x, y: o.y, state: o.state, attacking: phase === 'startup' || phase === 'active',
-      level: o.move ? o.move.level : null, airborne: o.airborne, vy: o.vy, projectileIncoming: proj,
+      level: o.move ? o.move.level : null, spam: Math.max(projSpam, o.move && o.move.kind !== 'super' ? o.moveStale : 0), airborne: o.airborne, vy: o.vy, projectileIncoming: proj,
     });
     if (this.history.length > 90) this.history.shift();
   }
@@ -130,7 +136,7 @@ export class CpuController {
     const dist = Math.abs(seen.x - me.x);
 
     // Defensive reactions (based on delayed information).
-    if (seen.projectileIncoming < 3.2 && r.chance(d.blockRate)) {
+    if (seen.projectileIncoming < 3.2 && r.chance(Math.min(0.95, d.blockRate * (1 + 0.2 * seen.spam)))) {
       this.holdBlockFrames = 14;
       this.blockLow = false;
       if (r.chance(this.personality.jumpiness * 0.6)) {
@@ -144,8 +150,10 @@ export class CpuController {
       return this.press(Btn.Down | Btn.HP);
     }
     if (seen.attacking && dist < 2.6 && !seen.airborne) {
-      if (r.chance(d.blockRate * 0.35)) {
-        this.blockLow = this.pickBlockLow(seen.level ?? 'mid');
+      // A move the player keeps repeating gets read: the CPU blocks it more often, at the right height.
+      const read = Math.min(0.6, 0.15 * seen.spam);
+      if (r.chance(d.blockRate * (0.35 + read))) {
+        this.blockLow = this.pickBlockLow(seen.level ?? 'mid', seen.spam >= 3);
         this.holdBlockFrames = 16;
         return Btn.Block | (this.blockLow ? Btn.Down : 0);
       }
@@ -209,9 +217,9 @@ export class CpuController {
     return (this.difficulty.aggression + this.personality.aggression) / 2;
   }
 
-  private pickBlockLow(level: HitLevel): boolean {
+  private pickBlockLow(level: HitLevel, known = false): boolean {
     const correct = level === 'low' ? true : level === 'overhead' ? false : this.blockLow;
-    return this.rng.chance(this.difficulty.lowHighReadRate) ? correct : !correct;
+    return known || this.rng.chance(this.difficulty.lowHighReadRate) ? correct : !correct;
   }
 
   /** Press for two frames then release, so the edge is visible to the sim. */

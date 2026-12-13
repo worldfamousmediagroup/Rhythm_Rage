@@ -29,6 +29,11 @@ export const PERFECT_BLOCK_WINDOW = 6;
 export const JUGGLE_LIMIT = 3;
 export const COMBO_SCALE_STEP = 0.1;
 export const COMBO_SCALE_MIN = 0.3;
+/** Anti-spam: the last STALE_QUEUE moves a fighter started (supers excluded). Each earlier copy of a move in that list
+ * takes STALE_STEP off its damage, chip, guard damage and meter gain, down to STALE_MIN. Mixing moves up clears it. */
+export const STALE_QUEUE = 8;
+export const STALE_STEP = 0.15;
+export const STALE_MIN = 0.4;
 export const SUPER_SCALE_MIN = 0.5;
 export const HITSTUN_DECAY_MAX = 8;
 export const COUNTER_DAMAGE_MUL = 1.2;

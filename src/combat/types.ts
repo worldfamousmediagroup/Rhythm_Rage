@@ -307,7 +307,7 @@ export type FighterStateName =
   | 'intro';
 
 export type SimEvent =
-  | { type: 'hit'; attacker: number; defender: number; damage: number; counter: boolean; combo: number; level: HitLevel; moveId: string; super: boolean; x: number; y: number; onBeat: boolean }
+  | { type: 'hit'; attacker: number; defender: number; damage: number; counter: boolean; combo: number; level: HitLevel; moveId: string; super: boolean; x: number; y: number; onBeat: boolean; stale?: number }
   | { type: 'block'; attacker: number; defender: number; perfect: boolean; x: number; y: number }
   | { type: 'whiff'; player: number; moveId: string }
   | { type: 'throw'; attacker: number; defender: number }

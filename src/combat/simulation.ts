@@ -25,6 +25,8 @@ export interface Projectile {
   vx: number;
   life: number;
   data: ProjectileData;
+  /** Staleness of the move that threw it (anti-spam). */
+  stale?: number;
   alive: boolean;
 }
 
@@ -410,6 +412,12 @@ export class Simulation {
     f.hitCount = 0;
     f.lastHitFrame = -99;
     f.armorUsed = false;
+    if (m.kind === 'super') f.moveStale = 0;
+    else {
+      f.moveStale = f.recentMoves.filter((id) => id === m.id).length;
+      f.recentMoves.push(m.id);
+      if (f.recentMoves.length > C.STALE_QUEUE) f.recentMoves.shift();
+    }
     f.state = 'attack';
     f.stateFrame = 0;
     f.crouching = m.anim.startsWith('cr');
@@ -487,7 +495,7 @@ export class Simulation {
         if (m.projectile && f.moveFrame === m.startup + 1) {
           this.projectiles.push({
             owner: f.idx, x: f.x + f.facing * 0.8, y: f.y, vx: m.projectile.speed * f.facing,
-            life: m.projectile.life, data: m.projectile, alive: true,
+            life: m.projectile.life, data: m.projectile, alive: true, stale: f.moveStale,
           });
         }
         if (m.air) {
@@ -754,7 +762,7 @@ export class Simulation {
           damage: p.data.damage, chip: p.data.chip, hitstun: p.data.hitstun, blockstun: p.data.blockstun, hitstop: p.data.hitstop,
           pushback: p.data.pushback, level: 'mid', hitbox: p.data.box, meterGain: 10, guardDamage: p.data.guardDamage, bind: p.data.bind,
         };
-        this.applyStrike(att, def, asMove, def.state === 'attack' && def.movePhase !== 'recovery', p.x, p.y + p.data.box.y + p.data.box.h / 2, Math.sign(p.vx) as 1 | -1);
+        this.applyStrike(att, def, asMove, def.state === 'attack' && def.movePhase !== 'recovery', p.x, p.y + p.data.box.y + p.data.box.h / 2, Math.sign(p.vx) as 1 | -1, p.stale ?? 0);
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.alive);
@@ -809,8 +817,11 @@ export class Simulation {
     }
   }
 
-  private applyStrike(att: Fighter, def: Fighter, m: MoveData, wasAttacking: boolean, hx: number, hy: number, dirOverride?: 1 | -1): void {
+  private applyStrike(att: Fighter, def: Fighter, m: MoveData, wasAttacking: boolean, hx: number, hy: number, dirOverride?: 1 | -1, staleOverride?: number): void {
     const dir = dirOverride ?? att.facing;
+    // anti-spam: a move repeated over and over does less and builds less meter
+    const stale = m.kind === 'super' ? 0 : staleOverride ?? att.moveStale;
+    const staleMul = Math.max(C.STALE_MIN, 1 - C.STALE_STEP * stale);
     const onBeat = this.isOnBeat();
     if (this.canBlock(def, m.level)) {
       const perfect = this.frame - def.lastBlockPress <= C.PERFECT_BLOCK_WINDOW;
@@ -818,10 +829,10 @@ export class Simulation {
       def.setState('blockstun');
       def.stateFrame = 0;
       def.stun = Math.max(4, m.blockstun - (perfect ? 4 : 0));
-      if (!perfect && m.chip > 0) def.health = Math.max(1, def.health - m.chip);
-      def.guard -= perfect ? m.guardDamage / 2 : m.guardDamage;
+      if (!perfect && m.chip > 0) def.health = Math.max(1, def.health - Math.max(1, Math.round(m.chip * staleMul)));
+      def.guard -= (perfect ? m.guardDamage / 2 : m.guardDamage) * staleMul;
       def.guardIdle = 0;
-      att.meter = Math.min(C.METER_MAX, att.meter + m.meterGain / 2);
+      att.meter = Math.min(C.METER_MAX, att.meter + (m.meterGain / 2) * staleMul);
       this.gainMeter(def, perfect ? C.PERFECT_BLOCK_METER : 3);
       if (perfect) def.stats.perfectBlocks++;
       this.applyPush(att, def, m.pushback * 0.9, dir);
@@ -839,7 +850,7 @@ export class Simulation {
     // Super armour absorbs one strike (not supers, not while already in a combo).
     if (this.hasArmor(def) && m.kind !== 'super' && def.comboHits === 0) {
       def.armorUsed = true;
-      const dmg = Math.max(1, Math.round(m.damage * 0.6 * this.damageMul(att, def)));
+      const dmg = Math.max(1, Math.round(m.damage * 0.6 * staleMul * this.damageMul(att, def)));
       this.dealDamage(att, def, dmg);
       this.gainMeter(att, m.meterGain / 2);
       this.freeze = Math.max(this.freeze, Math.max(4, m.hitstop - 2));
@@ -853,7 +864,7 @@ export class Simulation {
     const minScale = m.kind === 'super' ? C.SUPER_SCALE_MIN : C.COMBO_SCALE_MIN;
     const step = att.def.tuning?.comboScaleStep ?? C.COMBO_SCALE_STEP;
     const scale = Math.max(minScale, 1 - step * Math.max(0, n - 1));
-    const dmg = Math.max(1, Math.round(m.damage * scale * (counter ? C.COUNTER_DAMAGE_MUL * (att.def.legend?.counterDamageMul ?? 1) : 1) * this.damageMul(att, def)));
+    const dmg = Math.max(1, Math.round(m.damage * scale * staleMul * (counter ? C.COUNTER_DAMAGE_MUL * (att.def.legend?.counterDamageMul ?? 1) : 1) * this.damageMul(att, def)));
     this.dealDamage(att, def, dmg);
     def.comboHits++;
     def.comboDamage += dmg;
@@ -883,11 +894,11 @@ export class Simulation {
       this.events.push({ type: 'ability', player: att.idx, moveId: m.id, kind: 'bind' });
     }
 
-    const gain = m.meterGain * (onBeat ? C.ON_BEAT_METER_MUL : 1) * (att.rage > 0 ? (att.def.rageMode?.meterMul ?? 1.5) : 1) * (att.def.tuning?.meterGainMul ?? 1);
+    const gain = m.meterGain * staleMul * (onBeat ? C.ON_BEAT_METER_MUL : 1) * (att.rage > 0 ? (att.def.rageMode?.meterMul ?? 1.5) : 1) * (att.def.tuning?.meterGainMul ?? 1);
     this.gainMeter(att, gain);
     this.gainMeter(def, m.meterGain / 2);
     this.freeze = Math.max(this.freeze, m.hitstop + (counter ? 2 : 0));
-    this.events.push({ type: 'hit', attacker: att.idx, defender: def.idx, damage: dmg, counter, combo: def.comboHits, level: m.level, moveId: m.id, super: m.kind === 'super', x: hx, y: hy, onBeat });
+    this.events.push({ type: 'hit', attacker: att.idx, defender: def.idx, damage: dmg, counter, combo: def.comboHits, level: m.level, moveId: m.id, super: m.kind === 'super', x: hx, y: hy, onBeat, stale });
   }
 
   private gainMeter(f: Fighter, amt: number): void {

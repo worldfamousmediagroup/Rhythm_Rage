@@ -61,6 +61,9 @@ export class Fighter {
   /** Move id of the throw being performed (normal throw, back throw or command grab). */
   throwMoveId = '';
   hitCount = 0;
+  /** Ids of the last moves this fighter started (anti-spam), and how many earlier copies the current move had. */
+  recentMoves: string[] = [];
+  moveStale = 0;
   lastHitFrame = -99;
   armorUsed = false;
   readonly buffer = new InputBuffer();
@@ -178,6 +181,8 @@ export class Fighter {
     this.throwMoveId = '';
     this.hitCount = 0;
     this.lastHitFrame = -99;
+    this.recentMoves = [];
+    this.moveStale = 0;
     this.armorUsed = false;
     this.buffer.reset();
   }

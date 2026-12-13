@@ -172,6 +172,8 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
 
   return (
     <div className="select-screen" data-testid="character-select">
+      <StageArt def={picks[0] ?? (phase === 'p1' ? hoveredDef ?? null : null)} side="left" picked={!!picks[0]} />
+      <StageArt def={picks[1] ?? (phase === 'p2' ? hoveredDef ?? null : null)} side="right" picked={!!picks[1]} />
       <div className="select-header">
         <div className="select-title">SELECT YOUR FIGHTER</div>
         <div className="select-mode">{mode === 'cpu' ? 'PLAY NOW · VS CPU' : mode === 'versus' ? 'LOCAL VERSUS' : 'TRAINING'}</div>
@@ -297,15 +299,32 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
 }
 
 function SidePanel({ label, def, active, costume, side }: { label: string; def: FighterDef | null; active: boolean; costume: number; side: 'left' | 'right' }) {
-  const pp = personalArt(def?.id);
-  const art = pp?.art[0] ?? rosterArt(def?.id)?.full;
   return (
     <div className={`side-panel ${side} ${active ? 'active' : ''}`}>
-      {art && <img className={`side-art ${side}`} src={art} alt="" draggable={false} />}
       <div className="side-label">{label}</div>
       <div className="side-name">{def?.name ?? '—'}</div>
       {def && <div className="side-costume">{def.costumes[costume]?.name}</div>}
     </div>
+  );
+}
+
+/** The picked (or highlighted) fighter's full artwork, standing large behind the select screen in place of the 3D figures. */
+function StageArt({ def, side, picked }: { def: FighterDef | null; side: 'left' | 'right'; picked: boolean }) {
+  const pp = personalArt(def?.id);
+  const art = pp?.art[0] ?? rosterArt(def?.id)?.full;
+  if (!art || !def) return null;
+  // Legendary fighters get a spotlight moment when picked: the art steps forward in a gold glow with their entrance line.
+  const legend = !!def.legend;
+  const quote = picked && legend ? def.quotes?.entrance[0] : undefined;
+  return (
+    <>
+      <img key={`${art}:${picked}`} className={`stage-art ${side} ${picked ? 'picked' : ''} ${legend ? 'legend' : ''}`} src={art} alt="" draggable={false} data-testid={`stage-art-${side}`} />
+      {quote && (
+        <div key={`q:${def.id}`} className={`stage-quote ${side}`} data-testid={`stage-quote-${side}`}>
+          “{quote}”<span>{def.name}</span>
+        </div>
+      )}
+    </>
   );
 }
 
