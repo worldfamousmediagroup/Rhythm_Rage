@@ -68,7 +68,8 @@ test('character select -> match -> keyboard input -> KO -> results -> rematch', 
   // Software rendering runs the 3D fighters at a few frames per second, and the K.O. slow-motion plus the
   // Final Note offer window are counted in frames, so this test needs more time than the default.
   test.setTimeout(420_000);
-  const errors = await boot(page);
+  // Match flow only (the realistic bodies are covered by the arena and fighter-change tests).
+  const errors = await boot(page, { realisticModels: false });
   await startCpuMatch(page);
   await expect.poll(async () => (await sim(page))?.phase, { timeout: 60_000 }).toBe('fight');
 
@@ -237,7 +238,8 @@ test('Final Note screen: collection, practice command and cinematic preview with
 
 test('Arcade: pick a fighter, see the ladder, win fight 1 and move up to fight 2', async ({ page }) => {
   test.setTimeout(420_000);
-  const errors = await boot(page, { finalNoteWindow: 5 });
+  // Ladder flow only: the stylised bodies keep two Meshy models from crawling the software-rendered test browser.
+  const errors = await boot(page, { finalNoteWindow: 5, realisticModels: false });
   await press(page, 'Enter');
   await page.getByTestId('menu-arcade-mode').click();
   await expect(page.getByTestId('character-select')).toBeVisible();

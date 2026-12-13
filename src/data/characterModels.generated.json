@@ -47,7 +47,7 @@
   },
   "moon-phantom": {
    "url": "assets/characters/moon-phantom.glb",
-   "height": 1.877,
+   "height": 1.888,
    "hipHeight": 1.0106,
    "pelvisRest": [
     0,
@@ -55,19 +55,13 @@
     1.01057
    ],
    "materials": [
-    "skin",
-    "shirt",
-    "pants",
-    "accent",
-    "gloves",
-    "jacket",
-    "boots",
-    "tails",
-    "hair",
-    "eyes",
-    "lashes"
+    "model"
    ],
-   "bytes": 2747604
+   "bytes": 2677268,
+   "imported": {
+    "source": "Meshy image-to-3D (private license) from Jay's original Moon Phantom card",
+    "file": "Meshy_AI_Shadow_Monarch_20261213_texture.glb"
+   }
   },
   "gravity-x": {
    "url": "assets/characters/gravity-x.glb",
@@ -135,10 +129,10 @@
    "materials": [
     "model"
    ],
-   "bytes": 2653488,
+   "bytes": 2428280,
    "imported": {
-    "source": "Meshy image-to-3D (Pro, private license) from Jay's concept",
-    "file": "Meshy_AI_Urban_Shadow_Dance_20261212_texture.glb"
+    "source": "Meshy image-to-3D (private license) from Jay's original character sheet",
+    "file": "49f7d793-0af0-4ce9-9c6b-6cce4baebc7c.tmp"
    }
   },
   "miss-voltage": {
@@ -153,10 +147,64 @@
    "materials": [
     "model"
    ],
-   "bytes": 2795376,
+   "bytes": 2991044,
    "imported": {
-    "source": "Meshy image-to-3D (Pro, private license) from Jay's concept",
-    "file": "Meshy_AI_Neon_Tempest_20261212_texture.glb"
+    "source": "Meshy image-to-3D (private license) from Jay's original character sheet",
+    "file": "9a7ae870-6427-45c1-9e4e-f1b692367006.tmp"
+   }
+  },
+  "crimson-vixen": {
+   "url": "assets/characters/crimson-vixen.glb",
+   "height": 1.791,
+   "hipHeight": 0.8966,
+   "pelvisRest": [
+    0,
+    -0.02008,
+    0.89655
+   ],
+   "materials": [
+    "model"
+   ],
+   "bytes": 2403232,
+   "imported": {
+    "source": "Meshy image-to-3D (private license) from Jay's original character sheet",
+    "file": "83244085-b270-4174-afc2-6942d16ef5f9.tmp"
+   }
+  },
+  "velocity": {
+   "url": "assets/characters/velocity.glb",
+   "height": 1.791,
+   "hipHeight": 0.8966,
+   "pelvisRest": [
+    0,
+    -0.02008,
+    0.89655
+   ],
+   "materials": [
+    "model"
+   ],
+   "bytes": 2508836,
+   "imported": {
+    "source": "Meshy image-to-3D (private license) from Jay's original character sheet",
+    "file": "f353c9e7-6ec5-4403-ace1-4c6ac75f7131.tmp"
+   }
+  },
+  "lady-triumph": {
+   "url": "assets/characters/lady-triumph.glb",
+   "height": 1.638,
+   "hipHeight": 0.8468,
+   "pelvisRest": [
+    0,
+    -0.02022,
+    0.84675
+   ],
+   "materials": [
+    "model"
+   ],
+   "bytes": 3092804,
+   "imported": {
+    "source": "Meshy image-to-3D (private license) from Jay's original character sheet",
+    "file": "29d87540-2100-41a8-8edc-fa568153fb6f.tmp"
    }
   }
  },

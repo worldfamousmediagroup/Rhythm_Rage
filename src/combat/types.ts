@@ -248,6 +248,8 @@ export interface FighterDef {
   ai: { aggression: number; zoning: number; jumpiness: number };
   /** Render-side look key (model builder). */
   model: string;
+  /** 3D body override: a fighter that borrows another fighter's kit (`model`) but has its own imported 3D body. */
+  body?: string;
   costumes: { id: string; name: string; colors: Record<string, string> }[];
   /** True when the fighter is playable in this build. */
   playable: boolean;

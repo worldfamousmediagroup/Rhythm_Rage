@@ -75,6 +75,16 @@ export const MODEL_REGISTRY: Record<string, ModelEntry> = {
   ...Object.fromEntries(PRIVATE_LEGENDS.map((l) => [l.def.model, { ...l.model, materialSlots: Object.fromEntries(l.model.materials.map((m) => [m, [m]])) }])),
 };
 
+/** Stand-in bodies: imported models for fighters that still borrow another fighter's moves (see `FighterDef.body`). */
+for (const id of Object.keys(G.characters)) {
+  if (!MODEL_REGISTRY[id]) Object.assign(MODEL_REGISTRY, legend(id, { moves: {}, victory: 'victory2', intro: 'intro' }));
+}
+
+/** The 3D model a fighter is drawn with: its own body if it has one, else its kit's model. */
+export function modelEntryFor(def: { model: string; body?: string }): ModelEntry | undefined {
+  return (def.body && MODEL_REGISTRY[def.body]) || MODEL_REGISTRY[def.model];
+}
+
 /** R&B Legends models: every material is its own costume colour slot (slot name = material name). */
 function legend(id: string, clipConfig: ClipConfig): Record<string, ModelEntry> {
   const g = G.characters[id];

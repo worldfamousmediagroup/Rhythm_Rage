@@ -1,6 +1,7 @@
 import type { FighterDef } from '../../combat/types';
 import { CREATOR_PACK } from './creator';
 import { PRIVATE_LEGENDS } from './privateLegends';
+import generatedModels from '../characterModels.generated.json';
 import { GRAVITY_X, MISS_VOLTAGE, MOON_PHANTOM, QUEEN_SOLARA, SHADOW_ANGEL, TITAN_SOUL } from './legends';
 
 /**
@@ -11,8 +12,8 @@ import { GRAVITY_X, MISS_VOLTAGE, MOON_PHANTOM, QUEEN_SOLARA, SHADOW_ANGEL, TITA
  * picked. No real performer's likeness, voice or music is used anywhere in the build.
  *
  * `art` points at select-screen / VS art cut from the approved concept sheets. Two sheet images
- * are deliberately NOT shipped (Moon Phantom uses a render of his 3D model, Royal Vex shows a
- * silhouette) because those drawings resemble real performers too closely.
+ * are deliberately NOT shipped (Royal Vex shows a silhouette; Moon Phantom's art comes from a later, original
+ * card) because those drawings resemble real performers too closely.
  */
 export interface RosterEntry {
   id: string;
@@ -43,6 +44,9 @@ const e = (id: string, name: string, gender: 'male' | 'female', archetype: strin
  * own name, portrait and super name. Clearly labelled STAND-IN everywhere so nobody mistakes it for the
  * fighter's real kit.
  */
+/** True when a fighter has her or his own imported 3D body (see tools/character-builder/import-model.mjs). */
+const hasBody = (id: string) => id in (generatedModels as { characters: Record<string, unknown> }).characters;
+
 function standIn(id: string, name: string, gender: 'male' | 'female', archetype: string, superName: string, base: FighterDef, art = true): RosterEntry {
   const moves = Object.fromEntries(Object.entries(base.moves).map(([k, m]) => [k, k === 'super' ? { ...m, name: superName } : m]));
   const def: FighterDef = {
@@ -52,9 +56,12 @@ function standIn(id: string, name: string, gender: 'male' | 'female', archetype:
     title: `Stand-in kit: plays as ${base.name}`,
     style: archetype,
     signature: superName,
-    bio: `STAND-IN. ${name}'s own moves, model and voice are not built yet, so this version borrows ${base.name}'s fighting style and 3D body.`,
+    bio: hasBody(id)
+      ? `STAND-IN KIT. ${name} has ${gender === 'female' ? 'her' : 'his'} own 3D body, but ${gender === 'female' ? 'her' : 'his'} own moves and voice are not built yet, so this version borrows ${base.name}'s fighting style.`
+      : `STAND-IN. ${name}'s own moves, model and voice are not built yet, so this version borrows ${base.name}'s fighting style and 3D body.`,
     moves,
     playable: true,
+    ...(hasBody(id) ? { body: id } : {}),
   };
   return { id, name, gender, archetype, superName, def, art, standIn: { base: base.name } };
 }

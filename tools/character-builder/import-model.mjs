@@ -1,6 +1,8 @@
 // Imports an outside character model (e.g. a Meshy image-to-3D export) onto the game skeleton.
 //
-//   node tools/character-builder/import-model.mjs <fighter-id> <model.glb> [--height=1.82] [--yaw=0] [--source="..."]
+//   node tools/character-builder/import-model.mjs <fighter-id> <model.glb> [--height=1.82] [--yaw=0] [--source="..."] [--like=<id>]
+//
+// For a fighter with no build of its own (a stand-in), first copy a build: cp <like>.builder.glb <id>.builder.glb, then pass --like=<like>.
 //
 // The input must be a single humanoid standing in a T-pose (or close to it), facing +Z, Y up.
 // Any skeleton or animation it carries is ignored. The script:
@@ -319,7 +321,10 @@ fs.writeFileSync(OUT, glb);
 if (DRY) process.exit(0);
 const manPath = path.join(ROOT, 'src/data/characterModels.generated.json');
 const man = JSON.parse(fs.readFileSync(manPath, 'utf8'));
-const e = man.characters[id] ?? {};
+// A brand-new id (a stand-in getting its own body) takes its rig data from the fighter whose build it was fitted on: --like=<id>.
+const like = opt('like', '');
+const e = man.characters[id] ?? (like && man.characters[like] ? { ...man.characters[like], url: `assets/characters/${id}.glb` } : {});
+if (!e.url) console.warn(`warning: ${id} has no manifest entry; pass --like=<fighter id> to copy one`);
 man.characters[id] = { ...e, height: +targetH.toFixed(3), materials: [...materials, ...(process.argv.includes('--keep-eyes') ? ['eyes'] : [])], bytes: glb.byteLength,
   imported: { source: opt('source', path.basename(input)), file: path.basename(input) } };
 fs.writeFileSync(manPath, JSON.stringify(man, null, 1) + '\n');

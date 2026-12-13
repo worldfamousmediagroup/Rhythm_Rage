@@ -4,7 +4,7 @@ import {
 import type { CharacterView } from '../characters/characterView';
 import { ProceduralCharacter } from '../characters/proceduralCharacter';
 import { SkinnedCharacter } from '../characters/skinnedCharacter';
-import { MODEL_REGISTRY } from '../characters/modelRegistry';
+import { modelEntryFor } from '../characters/modelRegistry';
 import { createStudioEnvironment } from './studioEnvironment';
 import { FinalNoteDirector, type FinaleFrame } from './finalNoteDirector';
 import type { FinaleState } from '../game-modes/matchSession';
@@ -166,7 +166,7 @@ export class BattleRenderer {
     const loads: Promise<void>[] = [];
     [[d1, c1], [d2, c2]].forEach(([d, c], i) => {
       const view = this.rigs![i];
-      if (view.kind === 'skinned' || !this.settings.realisticModels || !MODEL_REGISTRY[(d as FighterDef).model]) return;
+      if (view.kind === 'skinned' || !this.settings.realisticModels || !modelEntryFor(d as FighterDef)) return;
       loads.push(
         SkinnedCharacter.load(this.scene, d as FighterDef, c as number, i === 0 ? 'p1' : 'p2')
           .then((sk) => {

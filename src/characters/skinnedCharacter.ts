@@ -7,7 +7,7 @@ import { selectClip, type ClipConfig } from '../animations/clipSelect';
 import type { AnimInput } from '../animations/poses';
 import type { FighterDef } from '../combat/types';
 import type { CharacterView } from './characterView';
-import { ANIMATION_LIBRARY, MODEL_REGISTRY, type ModelEntry } from './modelRegistry';
+import { ANIMATION_LIBRARY, modelEntryFor, type ModelEntry } from './modelRegistry';
 
 interface Track {
   node: TransformNode;
@@ -128,7 +128,7 @@ export class SkinnedCharacter implements CharacterView {
   }
 
   static async load(scene: Scene, def: FighterDef, costume: number, name: string): Promise<SkinnedCharacter> {
-    const entry = MODEL_REGISTRY[def.model];
+    const entry = modelEntryFor(def);
     if (!entry) throw new Error('no realistic model registered for ' + def.model);
     const base = assetBase();
     const [lib, container] = await Promise.all([loadLibrary(scene, base), loadModel(base + entry.url, scene)]);
