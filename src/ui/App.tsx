@@ -9,10 +9,15 @@ import { Hud } from './screens/Hud';
 import { PauseMenu } from './screens/PauseMenu';
 import { Results } from './screens/Results';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { FinishersScreen, loadFinisherOverrides } from './screens/FinishersScreen';
 import { FightersScreen } from './screens/FightersScreen';
 import { Credits } from './screens/Credits';
 import { PLAYABLE } from '../data/fighters';
 import { OWNER_TOOLS } from '../dev/ownerTools';
+
+// Apply any saved developer overrides for Final Notes once at startup.
+loadFinisherOverrides();
+
 
 /** Developer-only balancing tool: not part of production builds. */
 const BalanceScreen = import.meta.env.DEV ? lazy(() => import('./screens/BalanceScreen')) : null;
@@ -93,6 +98,7 @@ export function App() {
       )}
       {screen === 'settings' && <SettingsScreen onBack={() => app.go('menu')} />}
       {screen === 'fighters' && <FightersScreen onBack={() => app.go('menu')} />}
+      {screen === 'finishers' && <FinishersScreen onBack={() => app.go('menu')} />}
       {screen === 'credits' && <Credits onBack={() => app.go('menu')} />}
       {BalanceScreen && screen === 'balance' && (
         <Suspense fallback={null}>
@@ -103,6 +109,11 @@ export function App() {
         <Suspense fallback={null}>
           <OwnerPanel onBack={() => app.go('menu')} />
         </Suspense>
+      )}
+      {app.padNotice && (
+        <div className="pad-toast" data-testid="pad-toast">
+          🎮 {app.padNotice}
+        </div>
       )}
       {a.settings.showFps && <FpsCounter />}
     </div>

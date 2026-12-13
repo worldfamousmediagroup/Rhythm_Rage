@@ -8,6 +8,7 @@ import { GUARD_MAX, METER_LEVEL_NAMES, METER_MAX, METER_PER_LEVEL, RAGE_HEALTH_T
 import type { Fighter } from '../../combat/fighter';
 import { Btn } from '../../combat/types';
 import { keyLabel, PAD_LABELS, padFamily } from '../../input/bindings';
+import { commandText, stepGlyph } from '../../finishers';
 
 const CALLOUT_MS = 1400;
 
@@ -50,12 +51,7 @@ export function Hud() {
           </div>
         ))}
       </div>
-      {s.finale.state === 'offer' && s.finale.human && (
-        <div className="finale-prompt" data-testid="final-note-prompt">
-          <div className="fp-title">THE FINAL NOTE</div>
-          <div className="fp-sub">{s.opts.mode === 'versus' ? `P${s.finale.winner + 1}: ` : ''}press {superLabel(s.finale.winner)}</div>
-        </div>
-      )}
+      {s.finale.state === 'offer' && s.finale.human && <FinalePrompt />}
       {s.finale.state === 'playing' && s.finale.frame > 30 && <div className="finale-skip">Press any button to skip</div>}
       {s.finale.state === 'playing' && <FinaleText />}
       {training && <TrainingPanel />}
@@ -238,21 +234,79 @@ function superLabel(player: number): string {
   return combo.map((b) => labels[b] ?? `B${b}`).join(' + ');
 }
 
-/** A Final Note's on-screen line and closing win banner (fighters that define them). */
+/** DELIVER THE FINAL NOTE!: countdown, the winner's command (with progress) and the Stage Finale when the arena has one. */
+function FinalePrompt() {
+  const s = app.session!;
+  const fin = s.finale;
+  const left = fin.offerFrames ? Math.max(0, Math.ceil((fin.offerFrames - Math.max(fin.offerFrame, fin.offerClock)) / 60)) : null;
+  const simple = s.simpleFinishers;
+  const who = s.opts.mode === 'versus' ? `P${fin.winner + 1} · ` : '';
+  return (
+    <div className="finale-prompt" data-testid="final-note-prompt">
+      <div className="fp-title">DELIVER THE FINAL NOTE!</div>
+      {left !== null && <div className="fp-timer" data-testid="final-note-timer">{left}</div>}
+      {fin.script && (
+        <div className="fp-cmd" data-testid="final-note-command">
+          <span className="fp-name">{who}{fin.script.name.toUpperCase()}</span>
+          {simple ? (
+            <span className="fp-keys">{superLabel(fin.winner)}</span>
+          ) : (
+            <span className="fp-keys">
+              {fin.script.command.map((st, i) => (
+                <b key={i} className={i < fin.progress ? 'done' : ''}>{stepGlyph(st)}</b>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+      {fin.stage && (
+        <div className="fp-cmd stage" data-testid="stage-finale-command">
+          <span className="fp-name">STAGE FINALE · {fin.stage.name.toUpperCase()}</span>
+          <span className="fp-keys">{simple ? `↓ + ${superLabel(fin.winner)}` : commandText(fin.stage.command)}</span>
+        </div>
+      )}
+      <div className="fp-sub">{s.opts.practice ? 'Practice: no time limit' : 'Block to finish normally'} · → is toward your opponent</div>
+      {s.opts.practice && <InputHistory />}
+    </div>
+  );
+}
+
+function InputHistory() {
+  const fin = app.session!.finale;
+  return (
+    <div className="fp-history" data-testid="final-note-history">
+      {fin.history.slice(-12).map((h, i) => (
+        <b key={i} className={h.ok ? 'ok' : 'miss'}>{stepGlyph(h.step as never)}</b>
+      ))}
+    </div>
+  );
+}
+
+/** Subtitles during the cinematic, then FINAL NOTE with the winner's name and the finisher's title. */
 function FinaleText() {
   const s = app.session!;
   const fin = s.finale;
   const def = s.sim.fighters[fin.winner]?.def;
-  const fn = def?.finalNote;
-  if (!fn?.line && !fn?.winText) return null;
-  const lineFrom = fin.length - 120;
+  const script = fin.script;
+  if (!script || !def) return null;
+  const subs = app.settings.subtitles;
+  const lines = (script.lines ?? []).filter((l) => fin.frame >= l.at && fin.frame < l.until && (subs || l.style === 'shout'));
   return (
     <div className="finale-text" data-testid="final-note-text">
-      {fn.line && fin.frame >= lineFrom && <div className="finale-line">“{fn.line}”</div>}
-      {fn.winText && fin.frame >= fin.length - 60 && (
-        <div className="finale-win">
-          <div className="fw-1">{fn.winText[0]}</div>
-          <div className="fw-2">{fn.winText[1]}</div>
+      {lines.map((l, i) =>
+        l.style === 'shout' ? (
+          <div key={i} className="finale-shout">{l.text}</div>
+        ) : (
+          <div key={i} className="finale-line">
+            “{l.text}”{l.speaker && <span className="finale-speaker">{l.speaker}</span>}
+          </div>
+        ),
+      )}
+      {fin.frame >= fin.length - 70 && (
+        <div className="finale-win" data-testid="final-note-banner">
+          <div className="fw-0">FINAL NOTE</div>
+          <div className="fw-1">{def.name}</div>
+          <div className="fw-2">{script.slot === 'stage' ? `STAGE FINALE · ${script.name.toUpperCase()}` : script.name.toUpperCase()}</div>
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { overallRating } from '../../data/rating';
 import { useEffect, useState } from 'react';
 import { app } from '../../engine/gameApp';
 import { useMenuNav } from '../hooks';
@@ -56,7 +57,7 @@ export function FightersScreen({ onBack }: { onBack: () => void }) {
               <div className="info-sig">
                 SIGNATURE SUPER: <b>{r.def.signature}</b>
               </div>
-              <Stats stats={r.def.stats} />
+              <Stats stats={r.def.stats} overall={overallRating(r.def)} />
               <button className="chip" onClick={() => setMoves(true)}>
                 VIEW MOVE LIST
               </button>

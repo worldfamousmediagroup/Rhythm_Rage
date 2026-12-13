@@ -3,13 +3,14 @@ import { Btn, type FighterDef, type InputBits, type SimEvent } from '../combat/t
 import { CpuController, DIFFICULTIES } from '../ai/cpu';
 import { FixedStepLoop } from '../engine/gameLoop';
 import { METER_LEVEL_NAMES } from '../combat/constants';
+import { CommandMatcher, primaryFinalNote, stageFinale, type FinisherScript } from '../finishers';
 
 export type MatchMode = 'cpu' | 'versus' | 'training';
 
 /** THE FINAL NOTE: an optional, non-graphic cinematic finisher after the match-deciding K.O. */
 export const FINAL_NOTE_OFFER_FROM = 24; // KO-phase frame when the prompt appears (after the K.O. freeze)
-export const FINAL_NOTE_OFFER_TO = 130; // last KO-phase frame the input is accepted
-export const FINAL_NOTE_FRAMES = 300; // cinematic length (5 s)
+export const FINAL_NOTE_FRAMES = 300; // default cinematic length (5 s)
+export const DEFAULT_FINAL_NOTE_WINDOW = 10; // seconds
 
 export interface FinaleState {
   state: 'none' | 'offer' | 'playing' | 'done';
@@ -21,7 +22,27 @@ export interface FinaleState {
   /** Whether the winner is a human player (shows the prompt). */
   human: boolean;
   performed: boolean;
+  /** The finisher being offered / played (null when the winner has none). */
+  script: FinisherScript | null;
+  /** Primary Final Note or the arena's Stage Finale. */
+  kind: 'primary' | 'stage';
+  /** Frames since the prompt appeared, and the window length (0 = no limit, practice). */
+  offerFrame: number;
+  offerFrames: number;
+  /** Wall-clock time the prompt has been up, in 60ths of a second (the window is real seconds even on a slow device). */
+  offerClock: number;
+  /** The arena's Stage Finale, when this arena has one. */
+  stage: FinisherScript | null;
+  /** Steps entered so far (practice input history), newest last. */
+  history: { step: string; ok: boolean }[];
+  /** How far into the command the player is. */
+  progress: number;
 }
+
+const NO_FINALE = (): FinaleState => ({
+  state: 'none', winner: -1, frame: 0, length: FINAL_NOTE_FRAMES, human: false, performed: false,
+  script: null, kind: 'primary', offerFrame: 0, offerFrames: 0, offerClock: 0, stage: null, history: [], progress: 0,
+});
 export type DummyMode = 'stand' | 'crouch' | 'block' | 'blockLow' | 'jump' | 'cpu';
 
 export interface MatchOptions {
@@ -35,6 +56,8 @@ export interface MatchOptions {
   seed?: number;
   /** Stage id (src/arenas). Purely visual: the simulation is identical on every stage. */
   arena?: string;
+  /** Final Note practice: the dummy drops to one hit, the prompt never times out, and the round resets after each try. */
+  practice?: boolean;
 }
 
 export interface Callout {
@@ -68,10 +91,17 @@ export class MatchSession {
   lastInputs: [InputBits, InputBits] = [0, 0];
   reducedMotion = false;
   elapsedMs = 0;
-  finale: FinaleState = { state: 'none', winner: -1, frame: 0, length: FINAL_NOTE_FRAMES, human: false, performed: false };
+  finale: FinaleState = NO_FINALE();
   private finaleCpuWill = false;
   private finaleClock = 0;
   private finalePrev: InputBits = Btn.Super; // a Super still held from the K.O. does not count
+  private matchers: { primary: CommandMatcher | null; stage: CommandMatcher | null } = { primary: null, stage: null };
+  /** Final Note window in seconds (settings). */
+  finalNoteWindow = DEFAULT_FINAL_NOTE_WINDOW;
+  /** Any Super press performs the Final Note (settings: simplified commands). */
+  simpleFinishers = false;
+  /** Finishers performed this session (for progression): ids. */
+  performedLog: string[] = [];
 
   constructor(opts: MatchOptions) {
     this.opts = opts;
@@ -85,9 +115,9 @@ export class MatchSession {
     return new Simulation({
       p1: o.p1,
       p2: o.p2,
-      roundsToWin: o.roundsToWin,
+      roundsToWin: o.practice ? 1 : o.roundsToWin,
       roundSeconds: o.mode === 'training' ? 0 : o.roundSeconds,
-      training: o.mode === 'training' ? { infiniteHealth: true, infiniteMeter: false } : undefined,
+      training: o.mode === 'training' && !o.practice ? { infiniteHealth: true, infiniteMeter: false } : undefined,
     });
   }
 
@@ -135,8 +165,18 @@ export class MatchSession {
     else p2 = this.cpu!.update(this.sim);
     if (this.opts.mode === 'training' && this.dummyMode !== 'cpu') this.cpu?.update(this.sim); // keep observation history warm
     this.lastInputs = [p1, p2];
+    if (this.opts.practice) {
+      // one clean hit finishes the dummy; after each try the round starts over
+      const d = this.sim.fighters[1];
+      if (this.sim.phase === 'fight' && d.health > 1) d.health = 1;
+      if (this.sim.phase === 'matchOver' || (this.finale.state === 'done' && this.finale.winner >= 0)) {
+        this.rematch();
+        return;
+      }
+    }
     this.updateFinaleOffer(p1, p2);
-    if (this.finale.state === 'playing') return;
+    // the match result is already decided: the K.O. holds while the prompt is up and while the cinematic plays
+    if (this.finale.state === 'playing' || this.finale.state === 'offer') return;
     const events = this.sim.step([p1, p2]);
     this.afterStep();
     for (const e of events) {
@@ -148,7 +188,7 @@ export class MatchSession {
   /** Is the K.O. that just happened going to end the match? */
   private matchDecidingKo(): number {
     const sim = this.sim;
-    if (this.opts.mode === 'training' || sim.phase !== 'ko' || sim.roundWinner === null) return -1;
+    if ((this.opts.mode === 'training' && !this.opts.practice) || sim.phase !== 'ko' || sim.roundWinner === null) return -1;
     const w = sim.roundWinner;
     const loser = sim.fighters[1 - w];
     if (loser.health > 0) return -1; // time-outs do not get a finisher
@@ -158,30 +198,82 @@ export class MatchSession {
   private updateFinaleOffer(p1: InputBits, p2: InputBits): void {
     const f = this.finale;
     if (f.state === 'playing' || f.state === 'done') return;
-    const w = this.matchDecidingKo();
-    const pf = this.sim.phaseFrame;
-    if (w < 0 || pf < FINAL_NOTE_OFFER_FROM || pf > FINAL_NOTE_OFFER_TO) {
-      if (f.state === 'offer' && pf > FINAL_NOTE_OFFER_TO) f.state = 'done';
-      return;
-    }
     if (f.state === 'none') {
-      const human = this.opts.mode === 'versus' || w === 0;
-      this.finale = { state: 'offer', winner: w, frame: 0, length: this.sim.fighters[w].def.finalNote?.frames ?? FINAL_NOTE_FRAMES, human, performed: false };
+      const w = this.matchDecidingKo();
+      if (w < 0 || this.sim.phaseFrame < FINAL_NOTE_OFFER_FROM) return;
+      const human = this.opts.mode !== 'cpu' || w === 0;
+      const wdef = this.sim.fighters[w].def;
+      const primary = primaryFinalNote(wdef) ?? null;
+      const stage = stageFinale(this.opts.arena) ?? null;
+      if (!primary && !stage) {
+        this.finale = { ...NO_FINALE(), state: 'done', winner: w };
+        return;
+      }
+      this.finale = {
+        ...NO_FINALE(), state: 'offer', winner: w, human, script: primary, stage,
+        offerFrames: this.opts.practice ? 0 : Math.round(this.finalNoteWindow * 60),
+      };
+      const held = w === 0 ? p1 : p2;
+      this.matchers = {
+        primary: primary ? new CommandMatcher(primary.command, held) : null,
+        stage: stage ? new CommandMatcher(stage.command, held) : null,
+      };
+      this.finalePrev = held;
       // A CPU winner performs it sometimes (seeded, so replays match).
       this.finaleCpuWill = !human && ((this.opts.seed ?? 1337) + this.sim.round * 7 + this.sim.frame) % 2 === 0;
+      this.callout('DELIVER THE FINAL NOTE!', 'big', '#C5C8D0');
+      for (const l of this.listeners) l({ type: 'special', player: w, moveId: 'finalNoteOffer', super: false });
+      return;
     }
+    // offer: the window counts down while the K.O. holds
+    const w = f.winner;
     const bits = w === 0 ? p1 : p2;
-    const fresh = (bits & Btn.Super) !== 0 && (this.finalePrev & Btn.Super) === 0;
-    this.finalePrev = bits;
-    const go = this.finale.human ? fresh : this.finaleCpuWill && pf >= FINAL_NOTE_OFFER_FROM + 30;
-    if (go) {
-      this.finale.state = 'playing';
-      this.finale.frame = 0;
-      this.finale.performed = true;
-      this.finaleClock = 0;
-      this.callout('THE FINAL NOTE', 'big', '#D4AF37', this.sim.fighters[w].def.finalNote?.style ? this.sim.fighters[w].def.finalNote?.name.toUpperCase() : undefined);
-      for (const l of this.listeners) l({ type: 'special', player: w, moveId: 'finalNote', super: true });
+    const facing = this.sim.fighters[w].facing;
+    f.offerFrame++;
+    let pick: 'primary' | 'stage' | null = null;
+    if (f.human) {
+      const fresh = bits & ~this.finalePrev;
+      if (this.simpleFinishers && fresh & Btn.Super) pick = bits & Btn.Down && f.stage ? 'stage' : f.script ? 'primary' : 'stage';
+      if (!pick && this.matchers.stage?.feed(bits, facing, f.offerFrame)) pick = 'stage';
+      if (!pick && this.matchers.primary?.feed(bits, facing, f.offerFrame)) pick = 'primary';
+      const m = this.matchers.primary ?? this.matchers.stage;
+      if (m) {
+        f.history = m.history.map((h) => ({ step: h.step, ok: h.ok }));
+        f.progress = m.progress;
+      }
+      // Block declines and finishes the match normally
+      if (!pick && fresh & Btn.Block && !this.opts.practice) {
+        f.state = 'done';
+        this.finalePrev = bits;
+        return;
+      }
+      this.finalePrev = bits;
+    } else if (f.offerFrame >= 45) {
+      if (this.finaleCpuWill && f.script) pick = 'primary';
+      else f.state = 'done';
     }
+    if (pick) {
+      const script = pick === 'stage' ? f.stage! : f.script!;
+      f.script = script;
+      f.kind = pick;
+      f.state = 'playing';
+      f.frame = 0;
+      f.length = script.frames;
+      f.performed = true;
+      this.finaleClock = 0;
+      this.performedLog.push(script.id);
+      for (const l of this.listeners) l({ type: 'special', player: w, moveId: 'finalNote', super: true });
+      return;
+    }
+    if (f.offerFrames > 0 && Math.max(f.offerFrame, f.offerClock) >= f.offerFrames) f.state = 'done';
+  }
+
+  /** Practice / developer preview: play a finisher right now (the sim holds still; nothing is scored). */
+  previewFinale(script: FinisherScript, winner = 0): void {
+    this.finale = { ...NO_FINALE(), state: 'playing', winner, human: true, script, kind: script.slot === 'stage' ? 'stage' : 'primary', length: script.frames, performed: true };
+    this.finaleClock = 0;
+    this.elapsedMs = 0;
+    for (const l of this.listeners) l({ type: 'special', player: winner, moveId: 'finalNote', super: true });
   }
 
   /** Skip the rest of the cinematic (any button). */
@@ -204,9 +296,12 @@ export class MatchSession {
       if (this.finale.frame >= this.finale.length) {
         this.finale.state = 'done';
         this.loop.reset();
+        // a preview outside a K.O. hands straight back to the fight
+        if (this.sim.phase === 'fight') this.finale = NO_FINALE();
       }
       return 1;
     }
+    if (this.finale.state === 'offer' && this.elapsedMs) this.finale.offerClock += (Math.min(100, Math.max(0, nowMs - this.elapsedMs)) * 60) / 1000;
     if (this.koSlowmo > 0) {
       this.loop.timeScale = 0.35;
       this.koSlowmo--;
@@ -230,7 +325,7 @@ export class MatchSession {
   /** Rematch with the same fighters: reuses all loaded assets, only resets the sim. */
   rematch(): void {
     this.sim = this.makeSim();
-    this.finale = { state: 'none', winner: -1, frame: 0, length: FINAL_NOTE_FRAMES, human: false, performed: false };
+    this.finale = NO_FINALE();
     this.finalePrev = Btn.Super;
     this.cpu?.reset();
     this.callouts = [];

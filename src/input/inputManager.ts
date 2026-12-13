@@ -7,6 +7,8 @@ export interface PadInfo {
   index: number;
   id: string;
   connected: boolean;
+  /** 'standard' when the browser knows the layout; '' for many Bluetooth pads. */
+  mapping?: string;
   buttons: boolean[];
   axes: number[];
 }
@@ -92,7 +94,7 @@ export class InputManager {
     const list = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     for (const p of list) {
       if (!p) continue;
-      out.push({ index: p.index, id: p.id, connected: p.connected, buttons: p.buttons.map((b) => b.pressed || b.value > 0.5), axes: [...p.axes] });
+      out.push(normalizePad({ index: p.index, id: p.id, connected: p.connected, mapping: p.mapping, buttons: p.buttons.map((b) => b.pressed || b.value > 0.5), axes: [...p.axes] }));
     }
     return out;
   }
@@ -204,7 +206,11 @@ export class InputManager {
     return { up: !!(e & 1), down: !!(e & 2), left: !!(e & 4), right: !!(e & 8), confirm: !!(pressed & 16), back: !!(pressed & 32) };
   }
 
+  /** Settings: controller vibration on/off. */
+  vibration = true;
+
   vibrate(player: 0 | 1, strong: number, ms: number): void {
+    if (!this.vibration) return;
     const dev = this.devices[player];
     if (dev.kind !== 'gamepad') return;
     const gp = navigator.getGamepads?.()[dev.index] as (Gamepad & { vibrationActuator?: { playEffect?: (t: string, p: object) => Promise<unknown> } }) | null;
@@ -228,4 +234,29 @@ export function cleanSocd(bits: InputBits): InputBits {
 
 function isTypingTarget(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+}
+
+/**
+ * Many Bluetooth controllers (generic, 8BitDo, some PlayStation / Xbox pads on Firefox or Linux) are not given the
+ * browser's "standard" layout. Their D-pad then often arrives as a hat axis (axis 9) instead of buttons 12-15.
+ * Fold those into buttons 12-15 so the D-pad works everywhere; face buttons can be remapped in Settings.
+ */
+export function normalizePad<T extends { mapping?: string; buttons: boolean[]; axes: number[] }>(p: T): T {
+  if (p.mapping === 'standard') return p;
+  const buttons = [...p.buttons];
+  while (buttons.length < 16) buttons.push(false);
+  const set = (i: number) => (buttons[i] = true);
+  const hat = p.axes.length >= 10 ? p.axes[9] : undefined;
+  if (hat !== undefined && hat >= -1.05 && hat <= 1.05) {
+    // 8-way hat: -1 up, then clockwise in steps of 2/7; anything above 1 is "centred"
+    const step = ((hat + 1) * 7) / 2;
+    // only exact hat positions count, so an unrelated axis resting at 0 is never read as a direction
+    if (Math.abs(step - Math.round(step)) > 0.1) return { ...p, buttons };
+    const pos = Math.round(step) % 8;
+    if (pos === 7 || pos === 0 || pos === 1) set(12);
+    if (pos >= 1 && pos <= 3) set(15);
+    if (pos >= 3 && pos <= 5) set(13);
+    if (pos >= 5 && pos <= 7) set(14);
+  }
+  return { ...p, buttons };
 }

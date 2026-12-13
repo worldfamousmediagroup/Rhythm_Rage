@@ -39,7 +39,7 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
           {winner && <div className="results-sub">{winner.def.name} · THE CROWN IS YOURS</div>}
           {winner && s.finale.performed && (
             <div className="results-finale" data-testid="results-final-note">
-              {winner.def.finalNote?.winText ? `${winner.def.finalNote.winText[0]} · ${winner.def.finalNote.winText[1]}` : 'FINISHED WITH THE FINAL NOTE'}
+              {s.finale.script ? `FINAL NOTE · ${s.finale.script.slot === 'stage' ? 'STAGE FINALE · ' : ''}${s.finale.script.name.toUpperCase()}` : 'FINISHED WITH THE FINAL NOTE'}
             </div>
           )}
           {winner && victoryLine && <div className="results-quote">“{victoryLine}”</div>}

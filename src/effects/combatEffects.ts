@@ -1,7 +1,7 @@
 import { Color3, Color4, Mesh, MeshBuilder, ParticleSystem, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { radialTexture } from './textures';
 
-export type SparkKind = 'hit' | 'heavy' | 'counter' | 'block' | 'perfect' | 'super' | 'dust' | 'gold' | 'crimson' | 'debris';
+export type SparkKind = 'hit' | 'heavy' | 'counter' | 'block' | 'perfect' | 'super' | 'dust' | 'gold' | 'crimson' | 'debris' | 'tint0' | 'tint1' | 'tint2';
 
 /** Pooled hit sparks, projectile visuals and rage auras. */
 export class CombatEffects {
@@ -62,6 +62,8 @@ export class CombatEffects {
     make('crimson', new Color4(0.95, 0.05, 0.1, 1), new Color4(1, 0.3, 0.2, 1), [0.08, 0.3], [4, 10], 300);
     make('debris', new Color4(0.35, 0.3, 0.3, 1), new Color4(0.55, 0.45, 0.4, 1), [0.05, 0.14], [3, 7], 200);
     this.systems.get('debris')!.gravity = new Vector3(0, -14, 0);
+    // three recolourable systems for Final Note bursts (round-robin so two colours can fire on one frame)
+    for (const k of ['tint0', 'tint1', 'tint2'] as const) make(k, new Color4(1, 1, 1, 1), new Color4(1, 1, 1, 1), [0.06, 0.3], [4, 12], 500);
 
     // ground shockwave rings (pooled) and a floating crown
     this.waveMat = new StandardMaterial('shockMat', scene);
@@ -141,6 +143,19 @@ export class CombatEffects {
     const ps = this.systems.get(kind)!;
     this.emitters.get(kind)!.set(x, y, z);
     ps.manualEmitCount = count ?? (kind === 'super' ? 120 : kind === 'heavy' || kind === 'counter' ? 60 : kind === 'dust' ? 20 : 30);
+  }
+
+  private tintNext = 0;
+  /** A burst in any colour (Final Notes). color: linear RGB. */
+  burst(color: [number, number, number], x: number, y: number, z = -0.2, count = 60): void {
+    if (!this.enabled) count = Math.round(count * 0.25);
+    if (count <= 0) return;
+    const kind = (['tint0', 'tint1', 'tint2'] as const)[this.tintNext++ % 3];
+    const ps = this.systems.get(kind)!;
+    ps.color1 = new Color4(color[0], color[1], color[2], 1);
+    ps.color2 = new Color4(Math.min(1, color[0] * 0.5 + 0.5), Math.min(1, color[1] * 0.5 + 0.5), Math.min(1, color[2] * 0.5 + 0.5), 1);
+    this.emitters.get(kind)!.set(x, y, z);
+    ps.manualEmitCount = count;
   }
 
   /** Sync projectile visuals with the sim. */

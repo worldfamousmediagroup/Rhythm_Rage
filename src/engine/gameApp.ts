@@ -2,10 +2,10 @@ import { BattleRenderer } from '../render/battleRenderer';
 import { InputManager } from '../input/inputManager';
 import { applyBalance, loadBalance } from '../dev/balance';
 import { DEFAULT_KEYS_P1, DEFAULT_KEYS_P2, sanitizeKeyBindings, sanitizePadBindings } from '../input/bindings';
-import { audio } from '../audio/audioEngine';
+import { audio, type Sfx } from '../audio/audioEngine';
 import { MatchSession, type MatchOptions } from '../game-modes/matchSession';
 import { loadSettings, saveSettings, type Settings } from '../settings/settings';
-import { applyCreatorUnlock, loadProgress, recordMatch, saveProgress, type Progress } from '../progression/progression';
+import { applyCreatorUnlock, loadProgress, recordFinisher, recordMatch, saveProgress, type Progress } from '../progression/progression';
 import { CREATOR_PACK, creatorUnlocked, isCreator } from '../data/fighters/creator';
 import { applyLegendTuning, loadLegendTuning } from '../dev/legendTuning';
 import { PLAYABLE } from '../data/fighters';
@@ -13,7 +13,7 @@ import { loadPersonalPack } from '../personal/personalPack';
 import type { FighterDef } from '../combat/types';
 import { RAGE_HEALTH_THRESHOLD } from '../combat/constants';
 
-export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits' | 'balance' | 'owner';
+export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits' | 'balance' | 'owner' | 'finishers';
 
 type Listener = () => void;
 
@@ -27,6 +27,19 @@ export class GameApp {
   screen: Screen = 'loading';
   lastResult: { earned: number; winner: number | null; unlock?: 'streak' | 'challengeDone' | 'unlocked' } | null = null;
   disconnectNotice: string | null = null;
+  /** Short-lived "controller connected / disconnected" toast. */
+  padNotice: string | null = null;
+  private padNoticeTimer = 0;
+
+  private showPadNotice(text: string): void {
+    this.padNotice = text;
+    clearTimeout(this.padNoticeTimer);
+    this.padNoticeTimer = window.setTimeout(() => {
+      this.padNotice = null;
+      this.emit();
+    }, 3500);
+    this.emit();
+  }
   private listeners = new Set<Listener>();
   private lastFrame = performance.now();
   private pauseHeld = false;
@@ -48,6 +61,7 @@ export class GameApp {
     onProgress(0.1, 'Starting graphics engine');
     this.input.attach();
     this.input.deadzone = this.settings.deadzone;
+    this.input.vibration = this.settings.vibration;
     this.applyBindings();
     await loadPersonalPack();
     this.applyAudioSettings();
@@ -73,12 +87,15 @@ export class GameApp {
         this.disconnectNotice = 'Controller disconnected. Reconnect it, or press Resume to continue on keyboard.';
         this.emit();
       }
+      if (this.session) this.input.autoAssign(this.session.opts.mode === 'versus' ? 2 : 1);
+      this.showPadNotice('Controller disconnected');
     };
-    this.input.onPadConnected = () => {
-      if (this.disconnectNotice) {
-        this.disconnectNotice = 'Controller reconnected. Press Resume to continue.';
-        this.emit();
-      }
+    this.input.onPadConnected = (_index, id) => {
+      // A Bluetooth pad often connects (or reconnects under a new index) after the match has started:
+      // hand it to the players straight away instead of waiting for the next match.
+      if (this.session) this.input.autoAssign(this.session.opts.mode === 'versus' ? 2 : 1);
+      if (this.disconnectNotice) this.disconnectNotice = 'Controller reconnected. Press Resume to continue.';
+      this.showPadNotice(`Controller connected · ${padName(id)}`);
     };
     this.renderer.engine.runRenderLoop(() => this.frame());
     this.screen = 'title';
@@ -106,6 +123,15 @@ export class GameApp {
         if (press && s.finale.frame > 30) s.skipFinale();
       }
       r.renderBattle(s.paused ? 0 : dt, s.sim, alpha, s.finale);
+      // sounds, vibration and announcer lines cued by the Final Note timeline
+      for (const c of r.finaleCues.splice(0)) {
+        if (c.kind === 'sound' && c.name) audio.play(c.name as Sfx);
+        else if (c.kind === 'announce' && c.name) audio.announce(c.name);
+        else if (c.kind === 'rumble') {
+          this.input.vibrate(0, c.amount ?? 0.6, 260);
+          this.input.vibrate(1, c.amount ?? 0.6, 260);
+        }
+      }
       if (s.sim.phase === 'matchOver' && !this.resultRecorded) this.recordResult();
     } else {
       r.renderShowcase(dt, this.screen === 'select' ? 'select' : 'menu');
@@ -137,14 +163,19 @@ export class GameApp {
     saveSettings(this.settings);
     this.applyAudioSettings();
     this.input.deadzone = this.settings.deadzone;
+    this.input.vibration = this.settings.vibration;
     this.renderer?.applySettings(this.settings);
-    if (this.session) this.session.reducedMotion = this.settings.reducedMotion;
+    if (this.session) {
+      this.session.reducedMotion = this.settings.reducedMotion;
+      this.session.finalNoteWindow = this.settings.finalNoteWindow;
+      this.session.simpleFinishers = this.settings.simpleFinishers;
+    }
     this.emit();
   }
 
   go(screen: Screen): void {
     this.screen = screen;
-    if (screen === 'menu' || screen === 'title' || screen === 'fighters' || screen === 'settings' || screen === 'credits' || screen === 'balance' || screen === 'owner') {
+    if (screen === 'menu' || screen === 'title' || screen === 'fighters' || screen === 'settings' || screen === 'credits' || screen === 'balance' || screen === 'owner' || screen === 'finishers') {
       this.endSession();
       audio.setMood('menu');
       this.renderer?.setFighters(this.showcase[0], 0, this.showcase[1], 0);
@@ -176,6 +207,8 @@ export class GameApp {
     opts = { ...opts, p1: tune(opts.p1), p2: tune(opts.p2) };
     const s = new MatchSession(opts);
     s.reducedMotion = this.settings.reducedMotion;
+    s.finalNoteWindow = this.settings.finalNoteWindow;
+    s.simpleFinishers = this.settings.simpleFinishers;
     this.input.autoAssign(opts.mode === 'versus' ? 2 : 1);
     s.readInput = (p) => this.input.read(p);
     s.afterStep = () => this.input.endStep();
@@ -238,9 +271,11 @@ export class GameApp {
           audio.play('guardBreak');
           break;
         case 'special':
-          if (e.moveId === 'finalNote') {
+          if (e.moveId === 'finalNoteOffer') {
+            audio.play('finaleSting');
+            audio.announce('Deliver the Final Note!');
+          } else if (e.moveId === 'finalNote') {
             audio.play('super');
-            audio.announce('The Final Note');
             audio.setMood('victory');
           } else if (e.moveId === 'rage') {
             audio.play('rage');
@@ -323,6 +358,7 @@ export class GameApp {
       progress = u.progress;
       unlock = u.event;
     }
+    if (s.finale.performed && s.finale.human && s.finale.script) progress = recordFinisher(progress, s.finale.script.id);
     this.progress = progress;
     saveProgress(progress);
     this.lastResult = { earned, winner: w, unlock };
@@ -380,4 +416,10 @@ export const app = new GameApp();
 
 if (app.devTools && typeof window !== 'undefined') {
   (window as unknown as { __rr: GameApp }).__rr = app;
+}
+
+/** "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)" -> "Xbox Wireless Controller". */
+export function padName(id: string): string {
+  const name = id.replace(/\s*\((?:STANDARD GAMEPAD\s*)?Vendor:.*\)\s*$/i, '').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, '').trim();
+  return name || 'Gamepad';
 }

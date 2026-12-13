@@ -267,6 +267,8 @@ export interface FighterDef {
     frames?: number;
     /** Emblem image shown behind the winner (path relative to BASE_URL). */
     emblem?: string;
+    /** Full cinematic timeline (src/finishers). Fighters without one use the catalog entry for their id. */
+    script?: import('../finishers/types').FinisherScript;
   };
   combos?: ComboRoute[];
   tuning?: FighterTuning;

@@ -18,6 +18,8 @@ export interface Progress {
   unlocks: Record<string, boolean>;
   /** Creator fighter unlock progress. */
   creator: CreatorProgress;
+  /** Final Notes performed in matches, by finisher id. */
+  finishers: Record<string, number>;
 }
 
 export interface CreatorProgress {
@@ -38,13 +40,13 @@ export interface CreatorUnlockRules {
 
 export const EMPTY_PROGRESS: Progress = {
   version: 1, matches: 0, wins: 0, losses: 0, draws: 0, highestCombo: 0, knockouts: 0, perfects: 0, specials: 0, supers: 0, platinumPoints: 0, fighterUse: {},
-  unlocks: {}, creator: { streak: 0, challengeDone: false, mode: 'legendary' },
+  unlocks: {}, creator: { streak: 0, challengeDone: false, mode: 'legendary' }, finishers: {},
 };
 
 /** Fills fields added after a save was written (older saves stay valid). */
 function normalize(p: Partial<Progress>): Progress {
   const base = structuredClone(EMPTY_PROGRESS);
-  return { ...base, ...p, unlocks: { ...(p.unlocks ?? {}) }, creator: { ...base.creator, ...(p.creator ?? {}) } };
+  return { ...base, ...p, unlocks: { ...(p.unlocks ?? {}) }, creator: { ...base.creator, ...(p.creator ?? {}) }, finishers: { ...(p.finishers ?? {}) } };
 }
 
 const KEY = 'rr.progress.v1';
@@ -159,4 +161,9 @@ export function importSave(json: string): Progress {
   const parsed = JSON.parse(json);
   if (typeof parsed !== 'object' || parsed === null || parsed.version !== 1) throw new Error('Not a Rhythm & Battle save file');
   return normalize(parsed);
+}
+
+/** Counts a Final Note performed in a match (collection progress). */
+export function recordFinisher(p: Progress, id: string): Progress {
+  return { ...p, finishers: { ...p.finishers, [id]: (p.finishers[id] ?? 0) + 1 } };
 }

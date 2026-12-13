@@ -19,6 +19,18 @@ export interface Settings {
   deadzone: number;
   /** Realistic skinned fighter models (off = lightweight stylised models). */
   realisticModels: boolean;
+  /** Final Note: seconds to enter the command after the match-deciding K.O. */
+  finalNoteWindow: number;
+  /** Final Note: any Super press performs it (accessibility / casual). */
+  simpleFinishers: boolean;
+  /** Final Note: particle density 0.2..1. */
+  finisherParticles: number;
+  /** No bright flashes or strobes. */
+  reducedFlashing: boolean;
+  /** Show cinematic subtitles. */
+  subtitles: boolean;
+  /** Controller vibration (where the browser and pad support it). */
+  vibration: boolean;
   /** Custom bindings saved from the remap screen (null = defaults). Validated on load by the input layer. */
   controls: { keys: [unknown, unknown]; pad: unknown } | null;
 }
@@ -41,6 +53,12 @@ export const DEFAULT_SETTINGS: Settings = {
   roundSeconds: 99,
   deadzone: 0.35,
   realisticModels: true,
+  finalNoteWindow: 10,
+  simpleFinishers: false,
+  finisherParticles: 1,
+  reducedFlashing: false,
+  subtitles: true,
+  vibration: true,
   controls: null,
 };
 

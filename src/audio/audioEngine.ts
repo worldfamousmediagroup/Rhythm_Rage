@@ -26,7 +26,9 @@ const isFightMood = (m: MusicMood) => m === 'fight' || m === 'intense' || m === 
 
 export type Sfx =
   | 'hitLight' | 'hitHeavy' | 'counter' | 'block' | 'perfect' | 'whiff' | 'jump' | 'land' | 'dash' | 'throw' | 'tech'
-  | 'ko' | 'super' | 'special' | 'projectile' | 'guardBreak' | 'menuMove' | 'menuConfirm' | 'menuBack' | 'rage' | 'meter' | 'impact';
+  | 'ko' | 'super' | 'special' | 'projectile' | 'guardBreak' | 'menuMove' | 'menuConfirm' | 'menuBack' | 'rage' | 'meter' | 'impact'
+  // Final Note cinematic sounds (all synthesised, original)
+  | 'boom' | 'bass' | 'whoosh' | 'chime' | 'zap' | 'snap' | 'slash' | 'choir' | 'finaleSting';
 
 export type MusicMood = 'off' | 'menu' | 'select' | 'fight' | 'intense' | 'rage' | 'victory';
 
@@ -321,6 +323,43 @@ export class AudioEngine {
         break;
       case 'menuBack':
         this.tone(t, 600, 0.1, out, { type: 'triangle', endFreq: 300, gain: 0.15 });
+        break;
+      case 'boom':
+        this.tone(t, 48, 1.4, out, { endFreq: 26, gain: 0.9 * k });
+        this.noise(t, 1.2, this.reverbSend, { freq: 220, gain: 0.5 * k });
+        break;
+      case 'bass': // a sub drop with a wobble on top
+        this.tone(t, 41, 0.9, out, { endFreq: 30, gain: 0.9 * k });
+        this.tone(t, 82, 0.6, out, { type: 'square', endFreq: 55, gain: 0.12 * k });
+        this.noise(t, 0.5, this.reverbSend, { freq: 140, gain: 0.35 });
+        break;
+      case 'whoosh':
+        this.noise(t, 0.45, out, { type: 'bandpass', freq: 700, q: 1.2, gain: 0.3, attack: 0.2 });
+        break;
+      case 'chime':
+        this.tone(t, 1318, 0.6, out, { type: 'sine', gain: 0.16 });
+        this.tone(t, 1975, 0.8, this.reverbSend, { type: 'sine', gain: 0.18 });
+        break;
+      case 'zap':
+        this.tone(t, 1800, 0.3, out, { type: 'sawtooth', endFreq: 90, gain: 0.25 });
+        this.noise(t, 0.3, out, { type: 'highpass', freq: 4000, gain: 0.3 });
+        break;
+      case 'snap':
+        this.noise(t, 0.05, out, { type: 'highpass', freq: 2500, gain: 0.6 });
+        this.noise(t, 0.4, this.reverbSend, { type: 'highpass', freq: 2000, gain: 0.2 });
+        break;
+      case 'slash':
+        this.noise(t, 0.16, out, { type: 'bandpass', freq: 3200, q: 3, gain: 0.35, attack: 0.02 });
+        this.tone(t, 2400, 0.12, out, { type: 'triangle', endFreq: 900, gain: 0.08 });
+        break;
+      case 'choir': // stacked soft voices (sine pad) in D minor
+        for (const [i, n] of [62, 65, 69, 74].entries()) this.tone(t + i * 0.02, 440 * Math.pow(2, (n - 69) / 12), 1.4, this.reverbSend, { type: 'sine', gain: 0.12, attack: 0.35 });
+        break;
+      case 'finaleSting':
+        this.tone(t, 73.4, 1.6, out, { type: 'sawtooth', gain: 0.22, attack: 0.05 });
+        this.tone(t, 110, 1.6, out, { type: 'sawtooth', gain: 0.16, attack: 0.05 });
+        this.tone(t, 146.8, 1.6, this.reverbSend, { type: 'triangle', gain: 0.2, attack: 0.05 });
+        this.noise(t, 1.2, this.reverbSend, { freq: 400, gain: 0.3 });
         break;
     }
   }

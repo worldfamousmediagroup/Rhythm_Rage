@@ -55,6 +55,11 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             <Toggle label="Camera shake" v={s.cameraShake} on={(v) => set({ cameraShake: v })} />
             <Toggle label="Cinematic camera (supers, KO)" v={s.cinematicCamera} on={(v) => set({ cinematicCamera: v })} />
             <Toggle label="Reduced motion (no shake, no slow-motion, no zooms)" v={s.reducedMotion} on={(v) => set({ reducedMotion: v })} />
+            <Toggle label="Reduced flashing (no strobes or white flashes)" v={s.reducedFlashing} on={(v) => set({ reducedFlashing: v })} />
+            <Row label={`Final Note particles ${Math.round(s.finisherParticles * 100)}%`}>
+              <input type="range" min={0.2} max={1} step={0.1} value={s.finisherParticles} onChange={(e) => set({ finisherParticles: +e.target.value })} />
+            </Row>
+            <Toggle label="Cinematic subtitles" v={s.subtitles} on={(v) => set({ subtitles: v })} />
             <Toggle label="Show FPS / frame time" v={s.showFps} on={(v) => set({ showFps: v })} />
             <Toggle label="Prefer WebGPU (applies on reload)" v={s.preferWebGPU} on={(v) => set({ preferWebGPU: v })} />
             <div className="hint">Current renderer: {app.renderer?.backend}. Combat always runs at a fixed 60 Hz regardless of display refresh rate.</div>
@@ -95,11 +100,20 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               ))}
             </Row>
             <Toggle label="Beat indicator (Rhythm bonus timing)" v={s.beatIndicator} on={(v) => set({ beatIndicator: v })} />
+            <Row label="Final Note window">
+              {[5, 10, 15, 20].map((n) => (
+                <button key={n} className={`chip ${s.finalNoteWindow === n ? 'on' : ''}`} onClick={() => set({ finalNoteWindow: n })}>
+                  {n}s
+                </button>
+              ))}
+            </Row>
+            <Toggle label="Simplified Final Note commands (just press Super)" v={s.simpleFinishers} on={(v) => set({ simpleFinishers: v })} />
           </div>
         )}
         {TABS[tab] === 'CONTROLS' && (
           <div className="form">
             <ControlsCard onCapture={setCapturing} />
+            <Toggle label="Controller vibration (where the browser supports it)" v={s.vibration} on={(v) => set({ vibration: v })} />
             <Row label={`Stick deadzone ${(s.deadzone * 100).toFixed(0)}%`}>
               <input type="range" min={0.1} max={0.7} step={0.05} value={s.deadzone} onChange={(e) => set({ deadzone: +e.target.value })} />
             </Row>

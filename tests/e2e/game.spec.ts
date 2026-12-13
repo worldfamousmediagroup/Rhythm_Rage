@@ -217,3 +217,20 @@ test('a picked fighter can be changed before the fight (button, tap and Esc)', a
   await expect(p1Name).toHaveText('MISS VOLTAGE');
   expect(errors).toEqual([]);
 });
+
+test('Final Note screen: collection, practice command and cinematic preview with banner', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = await boot(page);
+  await press(page, 'Enter');
+  await page.getByTestId('menu-the-final-note').click();
+  await expect(page.getByTestId('finisher-collection')).toBeVisible();
+  await expect(page.getByTestId('fn-completion')).toContainText('%');
+  await page.getByTestId('fn-tab-practice').click();
+  await page.getByTestId('fn-pick-moon-phantom').click();
+  await expect(page.getByTestId('fn-practice-command')).toHaveText('← ↓ SUPER');
+  await page.getByTestId('fn-preview').click();
+  await expect(page.getByTestId('hud')).toBeVisible({ timeout: 90_000 });
+  await expect.poll(async () => page.evaluate(() => (window as any).__rr.session?.finale?.script?.name), { timeout: 60_000 }).toBe('The Last Eclipse');
+  await expect(page.getByTestId('final-note-banner')).toContainText('THE LAST ECLIPSE', { timeout: 120_000, ignoreCase: true });
+  expect(errors).toEqual([]);
+});

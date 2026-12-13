@@ -247,24 +247,33 @@ export class BattleRenderer {
 
   /** Battle rendering with interpolation between the previous and current sim state. */
   private fxKey: [string, string] = ['', ''];
-  private finaleSlamDone = false;
 
-  /** Energy effects requested by the Final Note director (lightning around the winner, the slam). */
-  private finaleFx(fn: FinaleFrame, sim: Simulation, finale: FinaleState): void {
-    const w = fn.actors[finale.winner].pos;
-    const x = w?.x ?? sim.fighters[finale.winner].x;
-    if (finale.frame < 5) this.finaleSlamDone = false;
-    if (fn.lightning && Math.random() < 0.35) {
-      this.effects.spark(Math.random() < 0.6 ? 'gold' : 'crimson', x + (Math.random() - 0.5) * 0.8, 0.3 + Math.random() * 1.7, -0.2, 16);
+  /** Sounds, vibration and announcer lines the Final Note asked for this frame (drained by the app). */
+  finaleCues: { kind: 'sound' | 'rumble' | 'announce'; name?: string; amount?: number }[] = [];
+
+  /** Effects requested by the Final Note director. */
+  private finaleFx(fn: FinaleFrame): void {
+    for (const c of fn.crackle) {
+      if (Math.random() < 0.4) this.effects.burst(c.color, c.world.x + (Math.random() - 0.5) * 0.9, c.world.y + (Math.random() - 0.5) * 1.4, c.world.z - 0.2, 10);
     }
-    if (fn.slam && !this.finaleSlamDone) {
-      this.finaleSlamDone = true;
-      const dir = Math.sign(sim.fighters[1 - finale.winner].x - x) || 1;
-      this.effects.shockwave(x + dir * 0.6, [1, 0.12, 0.1], 6);
-      this.effects.shockwave(x + dir * 0.6, [1, 0.75, 0.25], 4);
-      this.effects.spark('debris', x + dir * 0.6, 0.1, -0.2, 120);
-      this.effects.spark('gold', x + dir * 0.6, 0.4, -0.2, 120);
-      this.camera.shake(0.12);
+    for (const c of fn.fx) {
+      const p = c.world;
+      switch (c.kind) {
+        case 'burst':
+          if (p) this.effects.burst(c.color ?? [1, 0.8, 0.3], p.x, p.y, p.z - 0.2, c.amount ?? 60);
+          break;
+        case 'ring':
+          if (p) this.effects.shockwave(p.x, c.color ?? [1, 0.8, 0.3], c.amount ?? 4);
+          break;
+        case 'shake':
+          this.camera.shake(c.amount ?? 0.1);
+          break;
+        case 'sound':
+        case 'rumble':
+        case 'announce':
+          this.finaleCues.push({ kind: c.kind, name: c.name, amount: c.amount });
+          break;
+      }
     }
   }
   private rageSparkT = [0, 0];
@@ -382,11 +391,15 @@ export class BattleRenderer {
     if (!rigs) return;
     const pos: { x: number; y: number }[] = [];
     const playing = finale?.state === 'playing';
-    if (playing && !this.finale.active) this.finale.begin([sim.fighters[0].x, sim.fighters[1].x]);
-    if (!playing && this.finale.active) this.finale.end();
-    const wdef = playing ? sim.fighters[finale!.winner].def : null;
-    const fn = playing ? this.finale.frame(finale!, wdef!.finalNote?.style ?? wdef!.model, this.settings.reducedMotion, wdef!.finalNote?.emblem ? import.meta.env.BASE_URL + wdef!.finalNote.emblem : undefined) : null;
-    if (fn && playing) this.finaleFx(fn, sim, finale!);
+    if (playing && finale!.script && !this.finale.active) this.finale.begin([sim.fighters[0].x, sim.fighters[1].x], finale!.script, import.meta.env.BASE_URL);
+    if ((!playing || !finale!.script) && this.finale.active) this.finale.end();
+    const fn = playing && this.finale.active
+      ? this.finale.frame(finale!, {
+          reducedMotion: this.settings.reducedMotion, reducedFlashing: this.settings.reducedFlashing,
+          particles: this.settings.particles ? this.settings.finisherParticles : 0.2, base: import.meta.env.BASE_URL,
+        })
+      : null;
+    if (fn) this.finaleFx(fn);
     sim.fighters.forEach((f, i) => {
       const rig = rigs[i];
       const x = f.prevX + (f.x - f.prevX) * alpha;
