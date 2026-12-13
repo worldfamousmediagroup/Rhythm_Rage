@@ -1,7 +1,7 @@
 import {
-  Color3, Mesh, MeshBuilder, SpotLight, StandardMaterial, TransformNode, Vector3, type Light, type Scene,
+  Color3, Mesh, MeshBuilder, SpotLight, StandardMaterial, Texture, TransformNode, Vector3, type Light, type Scene,
 } from '@babylonjs/core';
-import { FINAL_NOTE_FRAMES, type FinaleState } from '../game-modes/matchSession';
+import type { FinaleState } from '../game-modes/matchSession';
 
 /** What the director wants for one fighter this frame. */
 export interface FinaleActor {
@@ -18,6 +18,18 @@ export interface FinaleFrame {
   camTarget: Vector3;
   /** 0..1 how far the arena lights are dimmed. */
   dark: number;
+  /** Effect cues for the renderer: energy crackling around the winner, and a ground slam this frame window. */
+  lightning?: boolean;
+  slam?: boolean;
+}
+
+/** The LEGACY slam rings flash crimson first, then gold. */
+const i0 = (t: number) => t < 222;
+
+function finish(d: FinalNoteDirector, out: FinaleFrame, f: FinaleState, saved: Map<Light, { i: number; d: Color3 }> | null): FinaleFrame {
+  if (saved) for (const [lt, v] of saved) lt.intensity = v.i * (1 - out.dark);
+  if (f.frame >= f.length) d.end();
+  return out;
 }
 
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -140,9 +152,40 @@ export class FinalNoteDirector {
     this.rose.setEnabled(false);
     this.throne.setEnabled(false);
     for (const w of this.waves) w.setEnabled(false);
+    this.emblem?.setEnabled(false);
   }
 
-  frame(f: FinaleState, model: string, reducedMotion: boolean): FinaleFrame {
+  private emblem: Mesh | null = null;
+  private emblemMat: StandardMaterial | null = null;
+  private emblemUrl = '';
+
+  /** Large glowing emblem plane behind the winner (LEGACY). Loaded lazily from the fighter's own art. */
+  private showEmblem(url: string | undefined, x: number, alpha: number): void {
+    if (!url) return;
+    if (!this.emblem || this.emblemUrl !== url) {
+      this.emblem?.dispose();
+      this.emblemMat?.dispose();
+      this.emblemUrl = url;
+      const mat = new StandardMaterial('fnEmblemMat', this.scene);
+      const tex = new Texture(url, this.scene, true, true);
+      tex.hasAlpha = true;
+      mat.diffuseTexture = tex;
+      mat.emissiveTexture = tex;
+      mat.useAlphaFromDiffuseTexture = true;
+      mat.disableLighting = true;
+      mat.backFaceCulling = false;
+      this.emblemMat = mat;
+      this.emblem = MeshBuilder.CreatePlane('fnEmblem', { width: 3.8, height: 3.8 }, this.scene);
+      this.emblem.material = mat;
+      this.emblem.isPickable = false;
+      this.emblem.parent = this.root;
+    }
+    this.emblem.setEnabled(alpha > 0.01);
+    this.emblem.position.set(x, 2.4, 4.2);
+    this.emblemMat!.alpha = alpha;
+  }
+
+  frame(f: FinaleState, model: string, reducedMotion: boolean, emblemUrl?: string): FinaleFrame {
     const w = f.winner;
     const l = 1 - w;
     const wx = this.start.x[w];
@@ -158,6 +201,8 @@ export class FinalNoteDirector {
     let camTarget = new Vector3((wx + lx) / 2, 0.9, 0);
     this.spot.intensity = 0;
     this.spot.diffuse.set(1, 0.95, 0.85);
+    this.waveMat.emissiveColor.set(1, 0.8, 0.35);
+    for (const w of this.waves) w.rotation.set(0, 0, Math.PI / 2);
 
     if (model === 'phantom' || model === 'moon-phantom') {
       // Spotlight snaps onto the beaten opponent; he circles them, takes a bow, the light cuts out.
@@ -303,6 +348,64 @@ export class FinalNoteDirector {
         camPos = new Vector3(lx - dir * (2.4 - push * 0.6), 1.3, -3.6 + push * 0.6);
         camTarget = new Vector3(lx - dir * 1.0, 1.0, 0);
       }
+    } else if (model === 'legacy') {
+      // LEGACY: the lights fade, a giant emblem ignites behind him, red and gold lightning wraps him, a burst of
+      // MMA strikes, a ground-shattering slam, then he rises, settles his cap, folds his arms and the camera
+      // closes on his face for the last line. Non-graphic: the rival simply stays down.
+      const bx = lx - dir * 1.15;
+      A.pos = new Vector3(bx, 0, 0);
+      A.yaw = dir > 0 ? 0 : Math.PI;
+      const strikes: [string, number][] = [['jab', 70], ['cross', 88], ['hook', 106], ['kickRound', 126], ['kickSpin', 150]];
+      if (t < 60) A.override = { clip: 'powerUp', t: t / 60, fade: 0.2 };
+      else if (t < 172) {
+        let k = 0;
+        while (k < strikes.length - 1 && t >= strikes[k + 1][1]) k++;
+        const [clip, from] = strikes[k];
+        A.override = t < strikes[0][1] ? { clip: 'idle', t: t / 60, fade: 0.15 } : { clip, t: (t - from) / 60 + 0.05, fade: 0.06 };
+      } else if (t < 214) {
+        const air = seg(t, 172, 188) - seg(t, 196, 206);
+        A.pos = new Vector3(bx + dir * 0.2, Math.max(0, air) * 0.9, 0);
+        A.override = t < 196 ? { clip: 'jumpAir', t: (t - 172) / 60, fade: 0.08 } : { clip: 'powerBurst', t: (t - 196) / 60 + 0.25, fade: 0.05 };
+      } else if (t < 260) A.override = { clip: 'wakeup', t: (t - 214) / 60 * 0.9, fade: 0.25 };
+      else if (t < 300) A.override = { clip: 'greet', t: (t - 260) / 60 + 0.3, fade: 0.25 };
+      else A.override = { clip: 'victory2', t: (t - 300) / 60, fade: 0.35 };
+      // emblem and lights
+      this.showEmblem(emblemUrl, bx - dir * 0.4, seg(t, 20, 70) * (t > 205 && t < 214 ? 0.95 : 0.7));
+      this.spot.position.set(bx, 6, -0.9);
+      this.spot.direction.set(0, -1, 0.14);
+      this.spot.diffuse.set(1, t < 196 ? 0.25 : 0.78, t < 196 ? 0.2 : 0.35);
+      this.spot.intensity = 2.8 * seg(t, 10, 45);
+      dark = Math.max(seg(t, 0, 30) * 0.95, t >= 196 && t < 206 ? 0.4 : 0);
+      for (let i = 0; i < this.waves.length; i++) {
+        const wt = (t - 204 - i * 6) / 40;
+        const on = wt > 0 && wt < 1;
+        const m = this.waves[i];
+        m.setEnabled(on);
+        if (on) {
+          m.position.set(bx + dir * 0.6, 0.06, 0);
+          m.rotation.set(0, 0, 0);
+          const sc = 1 + wt * (reducedMotion ? 1 : 4);
+          m.scaling.set(sc, sc, sc);
+        }
+      }
+      this.waveMat.emissiveColor.set(1, i0(t) ? 0.2 : 0.75, 0.2);
+      this.waveMat.alpha = t > 204 && t < 262 ? 0.8 * (1 - seg(t, 230, 262)) : 0;
+      if (!reducedMotion) {
+        if (t < 172) {
+          const o = seg(t, 40, 170);
+          camPos = new Vector3(bx + dir * (2.6 - o * 0.8), 1.2 + o * 0.2, -3.3 + o * 0.4);
+          camTarget = new Vector3(bx + dir * 0.6, 1.1, 0);
+        } else if (t < 260) {
+          camPos = new Vector3(bx + dir * 1.2, 0.5, -4.2);
+          camTarget = new Vector3(bx + dir * 0.6, 0.8, 0);
+        } else {
+          // slow push in to his face for the line
+          const p = seg(t, 335, 405);
+          camPos = Vector3.Lerp(new Vector3(bx + dir * 1.8, 1.6, -3.6), new Vector3(bx + dir * 0.55, 2.0, -1.25), p);
+          camTarget = Vector3.Lerp(new Vector3(bx, 1.4, 0), new Vector3(bx, 1.85, 0), p);
+        }
+      }
+      return finish(this, { actors, camPos, camTarget, dark, lightning: t > 40 && t < 214, slam: t >= 204 && t < 210 }, f, this.saved);
     } else {
       // Generic: spotlight and a victory pose.
       this.spot.position.set(wx, 6, -0.8);
@@ -310,9 +413,7 @@ export class FinalNoteDirector {
       A.override = { clip: 'victory', t: t / 60 };
     }
 
-    if (this.saved) for (const [lt, v] of this.saved) lt.intensity = v.i * (1 - dark);
-    if (t >= FINAL_NOTE_FRAMES) this.end();
-    return { actors, camPos, camTarget, dark };
+    return finish(this, { actors, camPos, camTarget, dark }, f, this.saved);
   }
 
   dispose(): void {
@@ -320,5 +421,7 @@ export class FinalNoteDirector {
     this.root.dispose(false, true);
     this.spot.dispose();
     this.waveMat.dispose();
+    this.emblem?.dispose();
+    this.emblemMat?.dispose();
   }
 }

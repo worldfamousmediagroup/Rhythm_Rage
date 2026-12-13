@@ -38,11 +38,9 @@ async function pressUntil(page: Page, key: string, testId: string, tries = 3) {
 async function startCpuMatch(page: Page) {
   await press(page, 'Enter'); // title -> menu
   await expect(page.getByTestId('main-menu')).toBeVisible();
-  await press(page, 'Enter'); // Play Now
-  await expect(page.getByTestId('character-select')).toBeVisible();
+  await pressUntil(page, 'Enter', 'character-select'); // Play Now
   await press(page, 'Enter', 1500); // P1 = Moon Phantom
-  await press(page, 'Enter', 1500); // CPU = Gravity X
-  await expect(page.getByTestId('match-options')).toBeVisible();
+  await pressUntil(page, 'Enter', 'match-options'); // CPU = Gravity X
   await press(page, 'Enter'); // jump to FIGHT
   await press(page, 'Enter'); // FIGHT
   await expect(page.getByTestId('hud')).toBeVisible({ timeout: 30_000 });

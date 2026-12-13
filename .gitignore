@@ -21,3 +21,8 @@ public/assets/music/fight/*.mp3
 # Owner-supplied arena paintings: kept out of the public repo until approved
 public/assets/arenas/*.jpg
 src/data/backdropArenas.json
+
+# The owner's private creator fighter (likeness, brand, model, art): never commit
+src/private/
+public/assets/private/
+tests/private/

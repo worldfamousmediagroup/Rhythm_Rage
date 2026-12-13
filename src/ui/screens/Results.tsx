@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { app } from '../../engine/gameApp';
 import { useMenuNav } from '../hooks';
 import { Portrait } from '../Portrait';
+import { pickLine } from '../../game-modes/matchSession';
+import { CREATOR_PACK } from '../../data/fighters/creator';
 
 export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }) {
   const s = app.session!;
@@ -20,6 +22,8 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
   const winner = w === null ? null : s.sim.fighters[w];
   const title = w === null ? 'DRAW GAME' : s.opts.mode === 'cpu' ? (w === 0 ? 'YOU WIN' : 'YOU LOSE') : `PLAYER ${w + 1} WINS`;
   const me = s.sim.fighters[0].stats;
+  const [lineSeed] = useState(() => (s.opts.seed ?? 0) + s.sim.frame);
+  const victoryLine = pickLine(winner?.def.quotes?.victory, lineSeed);
   return (
     <div className="overlay results" data-testid="results">
       <div className="results-box">
@@ -35,9 +39,10 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
           {winner && <div className="results-sub">{winner.def.name} · THE CROWN IS YOURS</div>}
           {winner && s.finale.performed && (
             <div className="results-finale" data-testid="results-final-note">
-              FINISHED WITH THE FINAL NOTE
+              {winner.def.finalNote?.winText ? `${winner.def.finalNote.winText[0]} · ${winner.def.finalNote.winText[1]}` : 'FINISHED WITH THE FINAL NOTE'}
             </div>
           )}
+          {winner && victoryLine && <div className="results-quote">“{victoryLine}”</div>}
           <div className="results-stats">
             <div>
               ROUNDS <b>{s.sim.fighters[0].wins} – {s.sim.fighters[1].wins}</b>
@@ -57,6 +62,13 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
             {app.lastResult && (
               <div className="pp">
                 +{app.lastResult.earned} PLATINUM POINTS
+              </div>
+            )}
+            {app.lastResult?.unlock && CREATOR_PACK && (
+              <div className="unlock-note" data-testid="unlock-note">
+                {app.lastResult.unlock === 'streak' && `${CREATOR_PACK.unlock.challengeName.toUpperCase()}: ${app.progress.creator.streak} / ${CREATOR_PACK.unlock.streak} WINS`}
+                {app.lastResult.unlock === 'challengeDone' && `${CREATOR_PACK.unlock.challengeName.toUpperCase()} COMPLETE · ${CREATOR_PACK.unlock.exhibitionName.toUpperCase()} IS OPEN: PICK THE ??? TILE AS YOUR CPU OPPONENT`}
+                {app.lastResult.unlock === 'unlocked' && `${CREATOR_PACK.legendary.name} UNLOCKED · NOW PLAYABLE`}
               </div>
             )}
           </div>

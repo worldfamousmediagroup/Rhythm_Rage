@@ -14,8 +14,10 @@ export const FINAL_NOTE_FRAMES = 300; // cinematic length (5 s)
 export interface FinaleState {
   state: 'none' | 'offer' | 'playing' | 'done';
   winner: number;
-  /** Cinematic frame (0..FINAL_NOTE_FRAMES) while playing. */
+  /** Cinematic frame (0..length) while playing. */
   frame: number;
+  /** Cinematic length in frames (FINAL_NOTE_FRAMES unless the winner's Final Note sets its own). */
+  length: number;
   /** Whether the winner is a human player (shows the prompt). */
   human: boolean;
   performed: boolean;
@@ -39,7 +41,7 @@ export interface Callout {
   id: number;
   text: string;
   sub?: string;
-  kind: 'big' | 'left' | 'right' | 'center';
+  kind: 'big' | 'left' | 'right' | 'center' | 'quote';
   color?: string;
   t: number;
 }
@@ -66,7 +68,7 @@ export class MatchSession {
   lastInputs: [InputBits, InputBits] = [0, 0];
   reducedMotion = false;
   elapsedMs = 0;
-  finale: FinaleState = { state: 'none', winner: -1, frame: 0, human: false, performed: false };
+  finale: FinaleState = { state: 'none', winner: -1, frame: 0, length: FINAL_NOTE_FRAMES, human: false, performed: false };
   private finaleCpuWill = false;
   private finaleClock = 0;
   private finalePrev: InputBits = Btn.Super; // a Super still held from the K.O. does not count
@@ -164,7 +166,7 @@ export class MatchSession {
     }
     if (f.state === 'none') {
       const human = this.opts.mode === 'versus' || w === 0;
-      this.finale = { state: 'offer', winner: w, frame: 0, human, performed: false };
+      this.finale = { state: 'offer', winner: w, frame: 0, length: this.sim.fighters[w].def.finalNote?.frames ?? FINAL_NOTE_FRAMES, human, performed: false };
       // A CPU winner performs it sometimes (seeded, so replays match).
       this.finaleCpuWill = !human && ((this.opts.seed ?? 1337) + this.sim.round * 7 + this.sim.frame) % 2 === 0;
     }
@@ -177,14 +179,14 @@ export class MatchSession {
       this.finale.frame = 0;
       this.finale.performed = true;
       this.finaleClock = 0;
-      this.callout('THE FINAL NOTE', 'big', '#D4AF37');
+      this.callout('THE FINAL NOTE', 'big', '#D4AF37', this.sim.fighters[w].def.finalNote?.style ? this.sim.fighters[w].def.finalNote?.name.toUpperCase() : undefined);
       for (const l of this.listeners) l({ type: 'special', player: w, moveId: 'finalNote', super: true });
     }
   }
 
   /** Skip the rest of the cinematic (any button). */
   skipFinale(): void {
-    if (this.finale.state === 'playing') this.finale.frame = FINAL_NOTE_FRAMES;
+    if (this.finale.state === 'playing') this.finale.frame = this.finale.length;
   }
 
   /** Called every display frame. Returns interpolation alpha. */
@@ -198,8 +200,8 @@ export class MatchSession {
       const dt = this.elapsedMs ? Math.min(100, nowMs - this.elapsedMs) : 16;
       this.elapsedMs = nowMs;
       this.finaleClock += dt;
-      this.finale.frame = Math.min(FINAL_NOTE_FRAMES, Math.max(this.finale.frame, Math.floor((this.finaleClock / 1000) * 60)));
-      if (this.finale.frame >= FINAL_NOTE_FRAMES) {
+      this.finale.frame = Math.min(this.finale.length, Math.max(this.finale.frame, Math.floor((this.finaleClock / 1000) * 60)));
+      if (this.finale.frame >= this.finale.length) {
         this.finale.state = 'done';
         this.loop.reset();
       }
@@ -228,7 +230,7 @@ export class MatchSession {
   /** Rematch with the same fighters: reuses all loaded assets, only resets the sim. */
   rematch(): void {
     this.sim = this.makeSim();
-    this.finale = { state: 'none', winner: -1, frame: 0, human: false, performed: false };
+    this.finale = { state: 'none', winner: -1, frame: 0, length: FINAL_NOTE_FRAMES, human: false, performed: false };
     this.finalePrev = Btn.Super;
     this.cpu?.reset();
     this.callouts = [];
@@ -252,6 +254,12 @@ export class MatchSession {
       }
       case 'fight':
         this.callout('FIGHT!', 'big', '#FF3030');
+        if (this.sim.round === 1) {
+          for (const f of this.sim.fighters) {
+            const q = pickLine(f.def.quotes?.entrance, (this.opts.seed ?? 0) + f.idx);
+            if (q) this.callout(`“${q}”`, 'quote', '#F5F5F7', f.def.name);
+          }
+        }
         break;
       case 'ko':
         this.callout(e.double ? 'DOUBLE K.O.' : 'K.O.', 'big', '#FF3030', e.perfect ? 'PERFECT' : undefined);
@@ -278,9 +286,20 @@ export class MatchSession {
         this.callout('TECH', 'center', '#C5C8D0');
         break;
       case 'special':
-        if (e.moveId === 'rage') this.callout('RAGE ACTIVATED', side(e.player), '#FF3030');
+        if (e.moveId === 'rage') {
+          const d = this.sim.fighters[e.player].def;
+          const named = d.rageMode?.displayRating !== undefined;
+          this.callout(named ? d.rageMode!.name.toUpperCase() : 'RAGE ACTIVATED', named ? 'big' : side(e.player), '#FF3030', named ? `RATINGS ${d.rageMode!.displayRating}` : undefined);
+          const q = pickLine(d.quotes?.rage, this.sim.frame);
+          if (q) this.callout(`“${q}”`, 'quote', '#F5F5F7', d.name);
+        }
         else if (e.super) this.callout(this.sim.fighters[e.player].def.moves[e.moveId]?.name.toUpperCase() ?? 'SUPER', side(e.player), '#D4AF37');
         break;
+      case 'ability': {
+        const m = this.sim.fighters[e.player].def.moves[e.moveId];
+        if (m) this.callout(m.name.toUpperCase(), side(e.player), '#D4AF37', m.heal ? 'HEALTH RESTORED' : m.empower ? 'POWER UP' : undefined);
+        break;
+      }
       case 'meterLevel':
         if (e.level >= 2) this.callout(METER_LEVEL_NAMES[e.level], side(e.player), e.level >= 4 ? '#FF3030' : '#D4AF37');
         break;
@@ -291,4 +310,10 @@ export class MatchSession {
         break;
     }
   }
+}
+
+/** Picks one line from a list (deterministic for a given seed). */
+export function pickLine(list: string[] | undefined, seed: number): string | undefined {
+  if (!list?.length) return undefined;
+  return list[Math.abs(Math.floor(seed)) % list.length];
 }

@@ -145,11 +145,11 @@ export function buildBackdropArena(info: BackdropArenaInfo, scene: Scene, qualit
   key.intensity = 0.95;
   key.diffuse = new Color3(1, 0.95, 0.9);
   const rimL = new PointLight('bdRimL', new Vector3(-5, 3.2, 2.2), scene);
-  rimL.diffuse = leftC;
+  rimL.diffuse = leftC.clone();
   rimL.intensity = 1.0;
   rimL.range = 14;
   const rimR = new PointLight('bdRimR', new Vector3(5, 3.2, 2.2), scene);
-  rimR.diffuse = rightC;
+  rimR.diffuse = rightC.clone();
   rimR.intensity = 1.0;
   rimR.range = 14;
   for (const l of [hemi, key, rimL, rimR]) l.excludedMeshes.push(floor, wall);
@@ -160,10 +160,15 @@ export function buildBackdropArena(info: BackdropArenaInfo, scene: Scene, qualit
     shadow,
     mirror,
     glow: [],
-    update(_t, beat, hype) {
+    update(_t, beat, hype, surge) {
       const pulse = Math.pow(1 - beat, 3);
-      rimL.intensity = 0.9 + pulse * 0.25 + hype * 0.2;
-      rimR.intensity = 0.9 + pulse * 0.25 + hype * 0.2;
+      const k = surge?.strength ?? 0;
+      rimL.intensity = 0.9 + pulse * (0.25 + k * 0.9) + hype * 0.2 + k * 0.8;
+      rimR.intensity = rimL.intensity;
+      // home-stage reaction: the rim lights swing to the fighter's colour
+      const c = surge ? new Color3(...surge.color) : leftC;
+      Color3.LerpToRef(leftC, c, k, rimL.diffuse);
+      Color3.LerpToRef(rightC, surge ? c : rightC, k, rimR.diffuse);
     },
     setRenderList(meshes) {
       if (mirror) mirror.renderList = meshes;

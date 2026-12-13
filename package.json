@@ -2,7 +2,7 @@
   "name": "rhythm-and-rage",
   "version": "0.1.0",
   "private": true,
-  "description": "RHYTHM & RAGE: R&B LEGENDS - browser 3D fighting game prototype",
+  "description": "RHYTHM & BATTLE - browser 3D fighting game prototype",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "typecheck": "tsc -b",
-    "build:artifact": "tsc -b && VITE_MODEL_FORMAT=gltf-json vite build && node tools/artifact/embed-gltf.mjs dist"
+    "build:artifact": "tsc -b && VITE_MODEL_FORMAT=gltf-json VITE_OWNER_TOOLS=true vite build && node tools/artifact/embed-gltf.mjs dist"
   },
   "dependencies": {
     "@babylonjs/core": "9.39.0",

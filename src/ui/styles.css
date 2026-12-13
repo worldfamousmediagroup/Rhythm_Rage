@@ -180,6 +180,15 @@ button { font-family: inherit; cursor: pointer; }
 .callout.right { top: 25%; right: 4%; font-size: 26px; text-align: right; }
 .callout.center { top: 25%; left: 0; right: 0; text-align: center; font-size: 26px; }
 .callout:nth-last-child(2).left, .callout:nth-last-child(2).right { top: 20%; }
+.callout.quote { bottom: 16%; left: 0; right: 0; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 24px; letter-spacing: 1px; text-shadow: 0 2px 8px #000; animation: fadeUp 0.4s ease both; }
+.callout.quote .callout-sub { font-family: var(--display); font-style: normal; font-size: 12px; letter-spacing: 6px; margin-top: 4px; }
+@keyframes fadeUp { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ready.buff { color: var(--gold); }
+.finale-text { position: absolute; inset: 0; pointer-events: none; }
+.finale-line { position: absolute; bottom: 14%; left: 0; right: 0; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 34px; color: #fff; text-shadow: 0 2px 14px #000, 0 0 24px rgba(200,16,46,0.6); animation: fadeUp 0.8s ease both; }
+.finale-win { position: absolute; top: 26%; left: 0; right: 0; text-align: center; animation: callIn 0.35s cubic-bezier(.2,1.4,.4,1) both; }
+.finale-win .fw-1 { font-family: var(--display); font-size: 78px; font-style: italic; letter-spacing: 6px; color: #fff; text-shadow: 0 0 22px #C8102E, 0 4px 0 #000; }
+.finale-win .fw-2 { font-family: var(--display); font-size: 30px; letter-spacing: 12px; color: var(--gold); text-shadow: 0 0 16px rgba(212,175,55,0.8), 0 3px 0 #000; }
 .callout-sub { font-size: 0.35em; letter-spacing: 10px; color: var(--gold); }
 @keyframes callIn { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
 .hud-hint { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 10px; letter-spacing: 3px; color: rgba(197,200,208,0.4); }
@@ -312,3 +321,46 @@ img.vs-art { object-fit: contain; object-position: 50% 100%; background: transpa
 .balance .bal-grid label { display: grid; grid-template-columns: 180px 1fr 50px; align-items: center; gap: 10px; font-size: 12px; margin: 4px 0; }
 .balance h4 { color: var(--gold); letter-spacing: 2px; font-size: 11px; margin: 12px 0 6px; }
 .balance .bal-preview { font-size: 12px; display: grid; gap: 6px; align-content: start; }
+
+.results-quote { margin: 6px 0 10px; font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 18px; color: var(--platinum); }
+.unlock-note { margin-top: 6px; padding: 6px 10px; border-left: 3px solid var(--gold); background: rgba(200,16,46,0.18); color: var(--gold); font-size: 13px; letter-spacing: 2px; }
+
+/* --------------------------------------------------------- Owner panel */
+.owner-body { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; padding: 10px 24px; overflow: auto; flex: 1; }
+.owner-body h4 { color: var(--gold); letter-spacing: 3px; font-size: 12px; margin: 14px 0 6px; }
+.owner-status { font-family: var(--display); font-size: 22px; letter-spacing: 3px; color: #fff; }
+.owner-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.owner-row .chip.on { background: var(--crimson); color: #fff; }
+.owner-steps { margin: 0; padding-left: 18px; line-height: 1.7; font-size: 13px; }
+.owner-steps .future { color: #8d9098; }
+.owner-note, .owner-assets { font-size: 12px; color: var(--silver); line-height: 1.6; }
+.owner-slider { display: grid; grid-template-columns: 190px 1fr 60px; gap: 10px; align-items: center; font-size: 13px; margin: 4px 0; }
+.owner-slider b { text-align: right; color: #fff; }
+.owner-preview { margin: 10px 0; font-size: 12px; color: var(--gold); }
+
+/* --------------------------------------------------------- Legendary select card */
+.legend-card { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); width: min(980px, 92vw); padding: 16px 22px 14px; background: linear-gradient(135deg, rgba(20,4,8,0.94), rgba(8,9,13,0.94) 55%, rgba(40,28,6,0.92)); border: 2px solid #D4AF37; box-shadow: 0 0 28px rgba(200,16,46,0.55), inset 0 0 40px rgba(212,175,55,0.12); overflow: hidden; pointer-events: auto; }
+.lc-glow { position: absolute; inset: -40%; background: conic-gradient(from 0deg, transparent, rgba(200,16,46,0.25), transparent 30%, rgba(212,175,55,0.22), transparent 60%); animation: lcSpin 6s linear infinite; pointer-events: none; }
+@keyframes lcSpin { to { transform: rotate(360deg); } }
+.legend-card > *:not(.lc-glow) { position: relative; }
+.lc-crown { position: absolute !important; right: 18px; top: 10px; width: 92px; animation: lcPulse 1.8s ease-in-out infinite; filter: drop-shadow(0 0 10px rgba(212,175,55,0.8)); }
+@keyframes lcPulse { 50% { transform: scale(1.06); filter: drop-shadow(0 0 18px rgba(200,16,46,0.9)); } }
+.lc-name { font-family: var(--display); font-size: 44px; font-style: italic; letter-spacing: 4px; color: #fff; text-shadow: 0 0 16px #C8102E, 0 3px 0 #000; line-height: 1; }
+.lc-alias { font-family: var(--display); font-size: 18px; letter-spacing: 8px; color: #C8102E; }
+.lc-title { font-size: 13px; letter-spacing: 6px; color: var(--gold); }
+.lc-ovr { margin-top: 4px; font-size: 14px; letter-spacing: 3px; color: var(--silver); }
+.lc-ovr b { font-family: var(--display); font-size: 30px; color: var(--gold); }
+.lc-ovr span { color: #fff; }
+.lc-status { margin: 6px 0; font-size: 12px; letter-spacing: 2px; color: var(--gold); }
+.lc-cols { display: grid; grid-template-columns: 300px 1fr; gap: 20px; }
+.lc-r { display: grid; grid-template-columns: 150px 1fr 34px; align-items: center; gap: 6px; font-size: 10px; letter-spacing: 1px; height: 13px; }
+.lc-r i { display: block; height: 5px; background: linear-gradient(90deg, #C8102E, #D4AF37); }
+.lc-r b { text-align: right; color: #fff; }
+.lc-info { font-size: 12px; color: var(--silver); line-height: 1.5; }
+.lc-info p { margin: 4px 0; }
+.lc-style { color: #fff; }
+.lc-moves b { color: var(--gold); letter-spacing: 2px; font-size: 11px; margin-right: 4px; }
+.lc-costumes { margin-top: 6px; }
+.lc-steps { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.lc-steps .future { color: #8d9098; }
+.tile-name.legend { color: var(--gold); }

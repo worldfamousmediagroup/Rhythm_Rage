@@ -98,6 +98,10 @@ export interface MoveData {
   counter?: { levels: HitLevel[]; followUp: string };
   /** Enhanced (meter) version of a special. */
   ex?: boolean;
+  /** Self-heal on the first active frame: fraction of max health. Limited uses per round. */
+  heal?: { fraction: number; usesPerRound: number };
+  /** Temporary power-up on the first active frame (does not stack; limited uses per round). */
+  empower?: { frames: number; damageMul: number; damageReduction: number; usesPerRound: number };
   /** Render hints: energy effect and sound cue keys. */
   fx?: string;
   sfx?: string;
@@ -168,6 +172,10 @@ export interface MoveMap {
   /** Block + punch / kick: counter stances. */
   counterP?: string;
   counterK?: string;
+  /** Block + Special (no attack button): self-recovery ability. */
+  abilityHeal?: string;
+  /** Special + Throw: temporary power-up ability. */
+  abilityBuff?: string;
 }
 
 /** Per-fighter Rage Mode transformation. */
@@ -179,6 +187,30 @@ export interface RageProfile {
   meterMul: number;
   /** Heavy normals and specials gain one-hit armour while raging. */
   armorHeavies?: boolean;
+  /** Duration in frames (default RAGE_FRAMES). Still once per round. */
+  frames?: number;
+  /** Fraction of incoming damage removed while raging. */
+  damageReduction?: number;
+  /** Attribute rating shown while raging (display only). */
+  displayRating?: number;
+}
+
+/**
+ * Legendary fighter modifiers (data-driven, the private creator pack plugs in via src/data/fighters/creator.ts).
+ * Health and meter generation are baked into physics / tuning by the builder;
+ * these are the multipliers the simulation applies at runtime.
+ */
+export interface LegendProfile {
+  damageMul: number;
+  /** Fraction of incoming damage removed (0.15 = 15%). */
+  damageReduction: number;
+  speedMul: number;
+  /** Extra multiplier on counter-hit damage dealt. */
+  counterDamageMul: number;
+  /** Guard (stamina) regeneration multiplier. */
+  guardRegenMul?: number;
+  /** Beautiful Scars: a share of damage taken becomes Rhythm Meter, capped per round. */
+  scars?: { ratio: number; capPerRound: number };
 }
 
 /** A documented combo route (move ids, executed with the chain / cancel rules). */
@@ -216,10 +248,32 @@ export interface FighterDef {
   /** Signature energy colour (hex), used by effects and the HUD. */
   energy?: string;
   rageMode?: RageProfile;
-  finalNote?: { name: string; desc: string };
+  finalNote?: {
+    name: string;
+    desc: string;
+    /** Cinematic style key for the Final Note director (defaults to the model id). */
+    style?: string;
+    /** Line shown on screen during the cinematic. */
+    line?: string;
+    /** Two-line win banner shown when the cinematic ends. */
+    winText?: [string, string];
+    /** Cinematic length in frames (default 300). */
+    frames?: number;
+    /** Emblem image shown behind the winner (path relative to BASE_URL). */
+    emblem?: string;
+  };
   combos?: ComboRoute[];
   tuning?: FighterTuning;
   archetype?: string;
+  legend?: LegendProfile;
+  /** Display ratings on a 0-100+ scale (legendary fighters). */
+  ratings?: { overall: number; attributes: Record<string, number> };
+  /** Secret fighter: hidden on the select screen until unlocked. */
+  secret?: boolean;
+  alias?: string;
+  classification?: string;
+  quotes?: { entrance: string[]; victory: string[]; rage: string[]; finalNote: string };
+  homeArena?: string;
 }
 
 export type FighterStateName =
@@ -260,6 +314,7 @@ export type SimEvent =
   | { type: 'special'; player: number; moveId: string; super: boolean }
   | { type: 'armor'; player: number; x: number; y: number }
   | { type: 'counter'; player: number; moveId: string; x: number; y: number }
+  | { type: 'ability'; player: number; moveId: string }
   | { type: 'teleport'; player: number; x: number }
   | { type: 'meterLevel'; player: number; level: number }
   | { type: 'roundStart'; round: number }

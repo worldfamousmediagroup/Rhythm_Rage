@@ -12,9 +12,12 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { FightersScreen } from './screens/FightersScreen';
 import { Credits } from './screens/Credits';
 import { PLAYABLE } from '../data/fighters';
+import { OWNER_TOOLS } from '../dev/ownerTools';
 
 /** Developer-only balancing tool: not part of production builds. */
 const BalanceScreen = import.meta.env.DEV ? lazy(() => import('./screens/BalanceScreen')) : null;
+/** Owner panel for the creator fighter: dev builds and the owner's private build only. */
+const OwnerPanel = OWNER_TOOLS ? lazy(() => import('./screens/OwnerPanel')) : null;
 
 const TIPS = [
   'Hold BLOCK (Space) to guard. Hold DOWN + BLOCK to stop low attacks.',
@@ -96,6 +99,11 @@ export function App() {
           <BalanceScreen onBack={() => app.go('menu')} />
         </Suspense>
       )}
+      {OwnerPanel && screen === 'owner' && (
+        <Suspense fallback={null}>
+          <OwnerPanel onBack={() => app.go('menu')} />
+        </Suspense>
+      )}
       {a.settings.showFps && <FpsCounter />}
     </div>
   );
@@ -134,7 +142,7 @@ function Title() {
   return (
     <div className="title-screen" data-testid="title">
       <div className="title-logo">
-        <Logo tagline />
+        <Logo />
       </div>
       <div className="press-start">PRESS ANY BUTTON</div>
       <div className="title-foot">

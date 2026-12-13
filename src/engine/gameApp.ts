@@ -5,13 +5,15 @@ import { DEFAULT_KEYS_P1, DEFAULT_KEYS_P2, sanitizeKeyBindings, sanitizePadBindi
 import { audio } from '../audio/audioEngine';
 import { MatchSession, type MatchOptions } from '../game-modes/matchSession';
 import { loadSettings, saveSettings, type Settings } from '../settings/settings';
-import { loadProgress, recordMatch, saveProgress, type Progress } from '../progression/progression';
+import { applyCreatorUnlock, loadProgress, recordMatch, saveProgress, type Progress } from '../progression/progression';
+import { CREATOR_PACK, creatorUnlocked, isCreator } from '../data/fighters/creator';
+import { applyLegendTuning, loadLegendTuning } from '../dev/legendTuning';
 import { PLAYABLE } from '../data/fighters';
 import { loadPersonalPack } from '../personal/personalPack';
 import type { FighterDef } from '../combat/types';
 import { RAGE_HEALTH_THRESHOLD } from '../combat/constants';
 
-export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits' | 'balance';
+export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits' | 'balance' | 'owner';
 
 type Listener = () => void;
 
@@ -23,7 +25,7 @@ export class GameApp {
   progress: Progress = loadProgress();
   session: MatchSession | null = null;
   screen: Screen = 'loading';
-  lastResult: { earned: number; winner: number | null } | null = null;
+  lastResult: { earned: number; winner: number | null; unlock?: 'streak' | 'challengeDone' | 'unlocked' } | null = null;
   disconnectNotice: string | null = null;
   private listeners = new Set<Listener>();
   private lastFrame = performance.now();
@@ -142,7 +144,7 @@ export class GameApp {
 
   go(screen: Screen): void {
     this.screen = screen;
-    if (screen === 'menu' || screen === 'title' || screen === 'fighters' || screen === 'settings' || screen === 'credits' || screen === 'balance') {
+    if (screen === 'menu' || screen === 'title' || screen === 'fighters' || screen === 'settings' || screen === 'credits' || screen === 'balance' || screen === 'owner') {
       this.endSession();
       audio.setMood('menu');
       this.renderer?.setFighters(this.showcase[0], 0, this.showcase[1], 0);
@@ -169,6 +171,9 @@ export class GameApp {
       const t = loadBalance();
       opts = { ...opts, p1: applyBalance(opts.p1, t[opts.p1.id]), p2: applyBalance(opts.p2, t[opts.p2.id]) };
     }
+    // the owner's tuning for his legendary creator fighter (Legendary configuration only)
+    const tune = (d: FighterDef) => (isCreator(d.id) && d.legend ? applyLegendTuning(d, loadLegendTuning()) : d);
+    opts = { ...opts, p1: tune(opts.p1), p2: tune(opts.p2) };
     const s = new MatchSession(opts);
     s.reducedMotion = this.settings.reducedMotion;
     this.input.autoAssign(opts.mode === 'versus' ? 2 : 1);
@@ -183,7 +188,7 @@ export class GameApp {
     this.renderer!.showHitboxes = false;
     this.screen = 'battle';
     audio.setMood('fight');
-    audio.startFightTrack();
+    this.startMusic();
     audio.resync();
     this.emit();
   }
@@ -249,6 +254,9 @@ export class GameApp {
             audio.play(s.sim.fighters[e.player].def.moves[e.moveId]?.projectile ? 'projectile' : 'special');
           }
           break;
+        case 'ability':
+          audio.play('super', 0.7);
+          break;
         case 'meterLevel':
           audio.play('meter');
           break;
@@ -294,18 +302,45 @@ export class GameApp {
     if (s.opts.mode === 'training') return;
     const me = s.sim.fighters[0];
     const w = s.sim.matchWinner;
-    const { progress, earned } = recordMatch(this.progress, {
+    const result = {
       fighter: me.def.id,
+      opponent: s.sim.fighters[1].def.id,
+      mode: s.opts.mode,
+      difficulty: s.opts.difficulty,
       won: w === null ? null : w === 0,
       maxCombo: me.stats.maxCombo,
       knockouts: s.sim.roundHistory.filter((x) => x === 0).length,
       perfect: s.sim.lastKoPerfect && w === 0,
       specials: me.stats.specials,
       supers: me.stats.supers,
-    });
+    };
+    const recorded = recordMatch(this.progress, result);
+    const earned = recorded.earned;
+    let progress = recorded.progress;
+    let unlock: 'streak' | 'challengeDone' | 'unlocked' | undefined;
+    if (CREATOR_PACK && !creatorUnlocked(progress.unlocks)) {
+      const u = applyCreatorUnlock(progress, result, { id: CREATOR_PACK.id, streak: CREATOR_PACK.unlock.streak, minDifficulty: CREATOR_PACK.unlock.minDifficulty });
+      progress = u.progress;
+      unlock = u.event;
+    }
     this.progress = progress;
     saveProgress(progress);
-    this.lastResult = { earned, winner: w };
+    this.lastResult = { earned, winner: w, unlock };
+    this.emit();
+  }
+
+  /** Fight music: the creator's own theme when he fights and the owner has supplied the file, else a random beat. */
+  private startMusic(): void {
+    const s = this.session;
+    const theme = CREATOR_PACK?.theme;
+    const creatorIn = !!s && s.sim.fighters.some((f) => isCreator(f.def.id));
+    audio.startFightTrack(creatorIn ? theme?.url : undefined, theme?.name);
+  }
+
+  /** Replaces saved progress (owner tools: unlock / reset). */
+  setProgress(p: Progress): void {
+    this.progress = p;
+    saveProgress(p);
     this.emit();
   }
 
@@ -330,7 +365,7 @@ export class GameApp {
     this.lastResult = null;
     audio.resume();
     audio.setMood('fight');
-    audio.startFightTrack();
+    this.startMusic();
     this.emit();
   }
 

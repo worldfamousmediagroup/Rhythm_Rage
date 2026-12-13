@@ -5,11 +5,15 @@ import { ROSTER, PLAYABLE } from '../../data/fighters';
 import { Portrait } from '../Portrait';
 import { Stats } from './CharacterSelect';
 import { MoveList } from './MoveList';
+import { creatorUnlocked } from '../../data/fighters/creator';
 
 export function FightersScreen({ onBack }: { onBack: () => void }) {
   const [i, setI] = useState(0);
   const [moves, setMoves] = useState(false);
-  const r = ROSTER[i];
+  // the creator stays hidden here until unlocked
+  const shown = (f: (typeof ROSTER)[number]) => (f.creator && !creatorUnlocked(app.progress.unlocks) ? { ...f, def: undefined } : f);
+  const r = shown(ROSTER[i]);
+  const nameOf = (f: (typeof ROSTER)[number]) => (f.secret && !(f.creator && f.def) ? '???' : f.name);
   useEffect(() => {
     if (r.def) {
       const other = PLAYABLE.find((p) => p.id !== r.def!.id) ?? r.def;
@@ -34,15 +38,15 @@ export function FightersScreen({ onBack }: { onBack: () => void }) {
       </div>
       <div className="fighters-body">
         <div className="fighters-list">
-          {ROSTER.map((f, k) => (
+          {ROSTER.map(shown).map((f, k) => (
             <div key={f.id} className={`fl-item ${k === i ? 'on' : ''} ${f.def ? '' : 'locked'}`} onClick={() => setI(k)}>
               <Portrait id={f.id} locked={!f.def} />
-              <span>{f.secret ? '???' : f.name}</span>
+              <span>{nameOf(f)}</span>
             </div>
           ))}
         </div>
         <div className="fighter-detail">
-          <div className="info-name">{r.secret ? '???' : r.name}</div>
+          <div className="info-name">{nameOf(r)}</div>
           {r.def ? (
             <>
               <div className="info-style">
@@ -59,14 +63,16 @@ export function FightersScreen({ onBack }: { onBack: () => void }) {
             </>
           ) : (
             <>
-              <div className="info-style">{r.secret ? 'Secret final boss' : r.archetype}</div>
+              <div className="info-style">{r.creator ? 'Secret legendary fighter' : r.secret ? 'Secret final boss' : r.archetype}</div>
               {!r.secret && (
                 <div className="info-sig">
                   SUPER: <b>{r.superName}</b>
                 </div>
               )}
               <p className="bio">
-                {r.secret
+                {r.creator
+                  ? 'A secret legendary fighter. Unlock him to see his profile.'
+                  : r.secret
                   ? 'An unlockable final boss. Locked in this build.'
                   : 'This original fighter is designed but not playable yet. Fighters unlock here once their full move set has been built and tested.'}
               </p>

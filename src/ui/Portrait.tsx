@@ -8,7 +8,8 @@ import { ROSTER, rosterArt } from '../data/fighters';
 export function Portrait({ id, locked = false, flip = false }: { id: string; locked?: boolean; flip?: boolean }) {
   const pp = personalArt(id);
   if (pp && !locked) return <img className="portrait personal" src={pp.portrait} alt="" draggable={false} style={flip ? { transform: 'scaleX(-1)' } : undefined} />;
-  const art = rosterArt(id);
+  const entry0 = ROSTER.find((r) => r.id === id);
+  const art = entry0?.creator && locked ? undefined : rosterArt(id);
   if (art) {
     return (
       <span className={`portrait-wrap ${locked ? 'locked' : ''}`}>
@@ -31,7 +32,7 @@ export function Portrait({ id, locked = false, flip = false }: { id: string; loc
       <g transform={t}>{locked ? <Silhouette /> : id === 'phantom' ? <Phantom /> : id === 'empress' ? <Empress /> : <Silhouette />}</g>
       {locked && (
         <text x="100" y="225" textAnchor="middle" fill="#C5C8D0" fontSize="16" letterSpacing="3" fontFamily="Arial" fontWeight="700">
-          {entry?.secret ? 'SECRET BOSS' : entry ? 'COMING SOON' : 'LOCKED'}
+          {entry?.creator ? 'LEGENDARY' : entry?.secret ? 'SECRET BOSS' : entry ? 'COMING SOON' : 'LOCKED'}
         </text>
       )}
     </svg>

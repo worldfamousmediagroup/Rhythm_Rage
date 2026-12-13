@@ -46,6 +46,14 @@ export class Fighter {
   lastBlockPress = -999;
   rage = 0;
   rageUsed = false;
+  /** Empower ability (Self-Made): frames left and its multipliers. */
+  buff = 0;
+  buffDamageMul = 1;
+  buffReduction = 0;
+  /** Beautiful Scars meter gained this round. */
+  scarsGained = 0;
+  /** Ability uses this round, by move id. */
+  abilityUses: Record<string, number> = {};
   wins = 0;
   throwPartner = -1;
   /** Move id of the throw being performed (normal throw, back throw or command grab). */
@@ -158,6 +166,11 @@ export class Fighter {
     this.crouching = false;
     this.rage = 0;
     this.rageUsed = false;
+    this.buff = 0;
+    this.buffDamageMul = 1;
+    this.buffReduction = 0;
+    this.scarsGained = 0;
+    this.abilityUses = {};
     this.throwPartner = -1;
     this.throwMoveId = '';
     this.hitCount = 0;

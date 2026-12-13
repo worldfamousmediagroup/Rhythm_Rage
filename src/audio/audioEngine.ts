@@ -69,7 +69,7 @@ export class AudioEngine {
   private lastImpact: Partial<Record<ImpactKind, number>> = {};
   private trackGain: GainNode | null = null;
   private trackSrc: AudioBufferSourceNode | null = null;
-  private trackCache = new Map<number, Promise<AudioBuffer | null>>();
+  private trackCache = new Map<string, Promise<AudioBuffer | null>>();
   private lastTrack = -1;
   private trackToken = 0;
   /** Title of the fight beat currently playing, or null when the synth groove is playing. */
@@ -402,14 +402,25 @@ export class AudioEngine {
   }
 
   /** Start a random fight beat (call once per match and per rematch). Falls back to the synth groove if it can't load. */
-  startFightTrack(): void {
+  /**
+   * Starts a fight track: a fighter's own theme when one is given and its file exists (owner-supplied),
+   * otherwise a random beat from the owner's fight beats (never the same one twice in a row).
+   */
+  startFightTrack(themeFile?: string, themeTitle?: string): void {
     const ctx = this.ctx;
     this.stopFightTrack(0.3);
-    if (!ctx || FIGHT_TRACKS.length === 0) return;
-    const idx = pickTrack(FIGHT_TRACKS.length, this.lastTrack);
-    this.lastTrack = idx;
+    if (!ctx) return;
     const token = ++this.trackToken;
-    void this.loadTrack(idx).then((buf) => {
+    const random = (): Promise<{ buf: AudioBuffer | null; title: string }> => {
+      if (FIGHT_TRACKS.length === 0) return Promise.resolve({ buf: null, title: '' });
+      const idx = pickTrack(FIGHT_TRACKS.length, this.lastTrack);
+      this.lastTrack = idx;
+      return this.loadTrack(FIGHT_TRACKS[idx].file).then((buf) => ({ buf, title: FIGHT_TRACKS[idx].title }));
+    };
+    const pick = themeFile
+      ? this.loadTrack(themeFile).then((buf) => (buf ? { buf, title: themeTitle ?? 'Theme' } : random()))
+      : random();
+    void pick.then(({ buf, title }) => {
       if (!buf || token !== this.trackToken || !this.ctx || !isFightMood(this.mood)) return;
       const now = this.ctx.currentTime;
       const g = this.ctx.createGain();
@@ -424,7 +435,7 @@ export class AudioEngine {
       src.start(now);
       this.trackSrc = src;
       this.trackGain = g;
-      this.currentTrack = FIGHT_TRACKS[idx].title;
+      this.currentTrack = title;
     });
   }
 
@@ -448,19 +459,18 @@ export class AudioEngine {
     src.onended = () => g.disconnect();
   }
 
-  private loadTrack(idx: number): Promise<AudioBuffer | null> {
-    let p = this.trackCache.get(idx);
+  private loadTrack(file: string): Promise<AudioBuffer | null> {
+    let p = this.trackCache.get(file);
     if (!p) {
       const ctx = this.ctx!;
-      const url = import.meta.env.BASE_URL + FIGHT_TRACKS[idx].file;
+      const url = import.meta.env.BASE_URL + file;
       p = fetch(url)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((ab) => ctx.decodeAudioData(ab))
         .catch(() => {
-          this.trackCache.delete(idx);
           return null;
         });
-      this.trackCache.set(idx, p);
+      this.trackCache.set(file, p);
     }
     return p;
   }

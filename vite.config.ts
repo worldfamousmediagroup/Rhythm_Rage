@@ -48,7 +48,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 6000,
   },
   test: {
-    include: ['tests/unit/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts', 'tests/private/**/*.test.ts'],
     environment: 'node',
   },
 });

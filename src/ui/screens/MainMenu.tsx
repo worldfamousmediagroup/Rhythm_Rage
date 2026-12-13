@@ -4,6 +4,8 @@ import { useMenuNav } from '../hooks';
 import { Logo } from '../Logo';
 import type { SelectMode } from './CharacterSelect';
 import { audio } from '../../audio/audioEngine';
+import { OWNER_TOOLS } from '../../dev/ownerTools';
+import { CREATOR_PACK } from '../../data/fighters/creator';
 
 interface Item {
   label: string;
@@ -26,6 +28,7 @@ export function MainMenu({ onSelect }: { onSelect: (m: SelectMode) => void }) {
     { label: 'LEADERBOARDS', desc: 'Global rankings. Requires online services, not built yet.', ready: false },
     { label: 'SETTINGS', desc: 'Graphics, audio, gameplay, controls and controller test.', ready: true, action: () => app.go('settings') },
     { label: 'CREDITS', desc: 'Who made this, and the asset licensing summary.', ready: true, action: () => app.go('credits') },
+    ...(OWNER_TOOLS && CREATOR_PACK ? [{ label: 'OWNER PANEL', desc: `Unlock, tune and configure ${CREATOR_PACK.legendary.name}. Owner build only.`, ready: true, action: () => app.go('owner') }] : []),
     ...(import.meta.env.DEV ? [{ label: 'DEV: BALANCING', desc: 'Developer-only fighter balancing (development builds only).', ready: true, action: () => app.go('balance') }] : []),
   ];
   const [i, setI] = useState(0);

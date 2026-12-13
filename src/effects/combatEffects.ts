@@ -1,7 +1,7 @@
 import { Color3, Color4, Mesh, MeshBuilder, ParticleSystem, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { radialTexture } from './textures';
 
-export type SparkKind = 'hit' | 'heavy' | 'counter' | 'block' | 'perfect' | 'super' | 'dust';
+export type SparkKind = 'hit' | 'heavy' | 'counter' | 'block' | 'perfect' | 'super' | 'dust' | 'gold' | 'crimson' | 'debris';
 
 /** Pooled hit sparks, projectile visuals and rage auras. */
 export class CombatEffects {
@@ -9,9 +9,16 @@ export class CombatEffects {
   private emitters = new Map<SparkKind, Vector3>();
   private projPool: Mesh[] = [];
   private projMat: StandardMaterial;
+  private goldProjMat: StandardMaterial | null = null;
   private auras: ParticleSystem[] = [];
   private auraTargets: (Vector3 | null)[] = [null, null];
   private dim: Mesh;
+  private waveMat: StandardMaterial;
+  private waves: { mesh: Mesh; t: number; x: number; max: number; color: Color3 }[] = [];
+  private crown: Mesh;
+  private crownMat: StandardMaterial;
+  private crownT = 0;
+  private legendAura: [boolean, boolean] = [false, false];
   private dimMat: StandardMaterial;
   enabled = true;
 
@@ -50,6 +57,42 @@ export class CombatEffects {
     make('perfect', new Color4(0.5, 0.9, 1, 1), new Color4(1, 1, 1, 1), [0.06, 0.2], [3, 8], 200);
     make('super', new Color4(1, 0.15, 0.2, 1), new Color4(1, 0.75, 0.3, 1), [0.1, 0.45], [5, 14], 600);
     make('dust', new Color4(0.6, 0.55, 0.6, 0.5), new Color4(0.4, 0.4, 0.45, 0.3), [0.2, 0.5], [0.5, 1.5], 150);
+    // legendary energy: metallic gold lightning sparks, crimson bursts and ground debris
+    make('gold', new Color4(1, 0.82, 0.3, 1), new Color4(1, 0.95, 0.7, 1), [0.03, 0.14], [6, 14], 300);
+    make('crimson', new Color4(0.95, 0.05, 0.1, 1), new Color4(1, 0.3, 0.2, 1), [0.08, 0.3], [4, 10], 300);
+    make('debris', new Color4(0.35, 0.3, 0.3, 1), new Color4(0.55, 0.45, 0.4, 1), [0.05, 0.14], [3, 7], 200);
+    this.systems.get('debris')!.gravity = new Vector3(0, -14, 0);
+
+    // ground shockwave rings (pooled) and a floating crown
+    this.waveMat = new StandardMaterial('shockMat', scene);
+    this.waveMat.emissiveColor = new Color3(1, 0.2, 0.15);
+    this.waveMat.diffuseColor = Color3.Black();
+    this.waveMat.disableLighting = true;
+    this.waveMat.alpha = 0;
+    for (let i = 0; i < 3; i++) {
+      const w = MeshBuilder.CreateTorus('shock' + i, { diameter: 1, thickness: 0.06, tessellation: 48 }, scene);
+      w.material = this.waveMat.clone('shockMat' + i);
+      w.isPickable = false;
+      w.isVisible = false;
+      this.waves.push({ mesh: w, t: -1, x: 0, max: 4, color: new Color3(1, 0.2, 0.15) });
+    }
+    this.crownMat = new StandardMaterial('crownMat', scene);
+    this.crownMat.diffuseColor = new Color3(0.45, 0.33, 0.08);
+    this.crownMat.emissiveColor = new Color3(0.9, 0.62, 0.15);
+    this.crownMat.specularColor = new Color3(1, 0.9, 0.5);
+    this.crownMat.alpha = 0;
+    this.crown = MeshBuilder.CreateCylinder('crownBand', { height: 0.12, diameter: 0.34, tessellation: 24 }, scene);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const spike = MeshBuilder.CreateCylinder('crownSpike', { height: 0.16, diameterTop: 0, diameterBottom: 0.07, tessellation: 4 }, scene);
+      spike.position.set(Math.cos(a) * 0.15, 0.13, Math.sin(a) * 0.15);
+      spike.parent = this.crown;
+      spike.material = this.crownMat;
+      spike.isPickable = false;
+    }
+    this.crown.material = this.crownMat;
+    this.crown.isPickable = false;
+    this.crown.setEnabled(false);
 
     this.projMat = new StandardMaterial('projMat', scene);
     this.projMat.emissiveColor = new Color3(1, 0.25, 0.3);
@@ -101,7 +144,11 @@ export class CombatEffects {
   }
 
   /** Sync projectile visuals with the sim. */
-  projectiles(list: { x: number; y: number; vx: number; data: { box: { y: number; h: number } } }[], t: number): void {
+  projectiles(list: { owner?: number; x: number; y: number; vx: number; data: { box: { y: number; h: number } } }[], t: number, goldOwner?: (owner: number) => boolean): void {
+    if (!this.goldProjMat) {
+      this.goldProjMat = this.projMat.clone('projGold');
+      this.goldProjMat.emissiveColor = new Color3(1, 0.72, 0.2);
+    }
     while (this.projPool.length < list.length) {
       const ring = MeshBuilder.CreateTorus('proj', { diameter: 0.6, thickness: 0.09, tessellation: 24 }, this.scene);
       ring.material = this.projMat;
@@ -113,10 +160,63 @@ export class CombatEffects {
       const p = list[i];
       m.isVisible = !!p;
       if (!p) return;
+      m.material = goldOwner && p.owner !== undefined && goldOwner(p.owner) ? this.goldProjMat! : this.projMat;
       m.position.set(p.x, p.y + p.data.box.y + p.data.box.h / 2, 0);
       const s = 1 + Math.sin(t * 30 + i) * 0.15;
       m.scaling.set(s, s, s);
     });
+  }
+
+  /** Expanding ground ring (Ground Breaker, super slams). color: linear RGB. */
+  shockwave(x: number, color: [number, number, number] = [1, 0.15, 0.12], max = 4.5): void {
+    const w = this.waves.find((v) => v.t < 0) ?? this.waves[0];
+    w.t = 0;
+    w.x = x;
+    w.max = max;
+    w.color.set(...color);
+    (w.mesh.material as StandardMaterial).emissiveColor.copyFrom(w.color);
+    w.mesh.isVisible = true;
+  }
+
+  /** Shows the crown above a fighter's head for `seconds`. */
+  showCrown(x: number, y: number, seconds = 0.9): void {
+    this.crown.position.set(x, y, -0.1);
+    this.crownT = seconds;
+    this.crown.setEnabled(true);
+  }
+
+  /** Per render frame: animates shockwaves and the crown. */
+  tick(dt: number): void {
+    for (const w of this.waves) {
+      if (w.t < 0) continue;
+      w.t += dt;
+      const k = w.t / 0.55;
+      if (k >= 1) {
+        w.t = -1;
+        w.mesh.isVisible = false;
+        continue;
+      }
+      const r = 0.3 + k * w.max;
+      w.mesh.position.set(w.x, 0.04, 0);
+      w.mesh.scaling.set(r, 1, r);
+      (w.mesh.material as StandardMaterial).alpha = 0.9 * (1 - k);
+    }
+    if (this.crownT > 0) {
+      this.crownT -= dt;
+      this.crown.rotation.y += dt * 2.5;
+      this.crown.position.y += dt * 0.15;
+      this.crownMat.alpha = Math.min(1, this.crownT * 3, 1);
+      if (this.crownT <= 0) this.crown.setEnabled(false);
+    }
+  }
+
+  /** Legendary fighters' aura burns crimson and gold. */
+  setLegendAura(idx: number, on: boolean): void {
+    if (this.legendAura[idx] === on) return;
+    this.legendAura[idx] = on;
+    const a = this.auras[idx];
+    a.color1 = on ? new Color4(0.95, 0.05, 0.1, 0.95) : new Color4(1, 0.1, 0.12, 0.9);
+    a.color2 = on ? new Color4(1, 0.78, 0.25, 0.85) : new Color4(1, 0.45, 0.1, 0.7);
   }
 
   aura(idx: number, pos: Vector3 | null): void {
@@ -138,6 +238,8 @@ export class CombatEffects {
     this.auras.forEach((a) => a.dispose());
     this.projPool.forEach((m) => m.dispose());
     this.projMat.dispose();
+    this.waves.forEach((w) => w.mesh.dispose());
+    this.crown.dispose();
     this.dim.dispose();
     this.dimMat.dispose();
   }

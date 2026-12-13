@@ -8,6 +8,8 @@ import { ARENAS, RANDOM_ARENA, resolveArena } from '../../data/arenas';
 import type { FighterDef, FighterStats } from '../../combat/types';
 import { audio } from '../../audio/audioEngine';
 import { personalArt } from '../../personal/personalPack';
+import { CREATOR_PACK, creatorDef, creatorUnlocked as creatorUnlockedFn } from '../../data/fighters/creator';
+import { LegendaryCard } from './LegendaryCard';
 
 export type SelectMode = 'cpu' | 'versus' | 'training';
 
@@ -28,7 +30,18 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   const COLS = TILES.length > 8 ? 9 : 4;
   const hoveredId = TILES[cursor];
   const hovered = ROSTER.find((r) => r.id === hoveredId);
-  const hoveredDef = hovered?.def;
+  const creatorUnlocked = creatorUnlockedFn(app.progress.unlocks);
+  // the legendary exhibition: once the challenge is done, the creator can be picked as the CPU opponent
+  const exhibitionOpen = !!CREATOR_PACK && !creatorUnlocked && app.progress.creator.challengeDone && mode === 'cpu' && phase === 'p2';
+  const isLocked = (id: string) => {
+    const r = ROSTER.find((x) => x.id === id);
+    if (id === 'random') return false;
+    if (r?.creator) return !creatorUnlocked && !exhibitionOpen;
+    return !r?.def?.playable;
+  };
+  const creatorEntryDef = (r: (typeof ROSTER)[number] | undefined) =>
+    r?.creator ? (exhibitionOpen ? creatorDef('legendary') : creatorDef(app.progress.creator.mode)) : r?.def;
+  const hoveredDef = hovered?.creator ? (isLocked(hovered.id) ? undefined : creatorEntryDef(hovered)) : hovered?.def;
 
   // Live 3D preview of the current picks / hovered fighter.
   useEffect(() => {
@@ -45,10 +58,15 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   const pick = () => {
     let def: FighterDef | undefined;
     if (hoveredId === 'random') def = PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)];
-    else def = hovered?.def;
+    else def = isLocked(hoveredId) ? undefined : creatorEntryDef(hovered);
     if (!def || !def.playable) {
       audio.play('menuBack');
       return;
+    }
+    if (hovered?.creator) {
+      audio.play('super');
+      // the exhibition is played at the challenge difficulty or higher
+      if (exhibitionOpen) setDiff((x) => Math.max(x, CREATOR_PACK!.unlock.minDifficulty));
     }
     const next: [FighterDef | null, FighterDef | null] = [...picks];
     next[who] = def;
@@ -88,6 +106,8 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
     }, 1700);
   };
 
+  // fighting the creator before he is unlocked (the exhibition) keeps the challenge difficulty
+  const exhibitionMin = CREATOR_PACK && picks[1]?.id === CREATOR_PACK.id && !creatorUnlocked ? CREATOR_PACK.unlock.minDifficulty : 0;
   const optRows = mode === 'versus' ? ['arena', 'fight'] : ['difficulty', 'arena', 'fight'];
 
   useMenuNav(
@@ -95,7 +115,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       left: () => {
         if (phase === 'options') {
           const r = optRows[optRow];
-          if (r === 'difficulty') setDiff((d) => Math.max(0, d - 1));
+          if (r === 'difficulty') setDiff((d) => Math.max(exhibitionMin, d - 1));
           if (r === 'arena') setArena((x) => (x + ARENAS.length - 1) % ARENAS.length);
         } else setCursor((c) => (c + TILES.length - 1) % TILES.length);
       },
@@ -151,7 +171,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       <div className={`select-grid ${COLS > 4 ? 'compact' : ''}`}>
         {TILES.map((id, k) => {
           const r = ROSTER.find((x) => x.id === id);
-          const locked = id !== 'random' && !r?.def?.playable;
+          const locked = isLocked(id);
           return (
             <div
               key={id}
@@ -166,14 +186,25 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
               data-testid={`tile-${id}`}
             >
               {id === 'random' ? <div className="random-tile">?</div> : <Portrait id={id} locked={locked} />}
-              <div className="tile-name">{id === 'random' ? 'RANDOM' : r?.secret ? '???' : r?.name}</div>
+              <div className={`tile-name ${r?.creator ? 'legend' : ''}`}>{id === 'random' ? 'RANDOM' : r?.secret && !(r.creator && (creatorUnlocked || app.progress.creator.challengeDone)) ? '???' : r?.name}</div>
               {picks[0]?.id === id && <div className="pick-badge p1">P1</div>}
               {picks[1]?.id === id && <div className="pick-badge p2">{mode === 'cpu' ? 'CPU' : 'P2'}</div>}
             </div>
           );
         })}
       </div>
-      {showDef && (
+      {(phase === 'p1' || phase === 'p2') && hovered?.creator && CREATOR_PACK && (
+        <LegendaryCard
+          pack={CREATOR_PACK}
+          def={hoveredDef ?? null}
+          unlocked={creatorUnlocked}
+          exhibition={exhibitionOpen}
+          progress={app.progress.creator}
+          costume={costumes[who]}
+          onCostume={(ci: number) => setCostumes((cs) => (who === 0 ? [ci, cs[1]] : [cs[0], ci]))}
+        />
+      )}
+      {showDef && !hovered?.creator && (
         <div className="select-info">
           <div className="info-name">{showDef.name}</div>
           <div className="info-style">{showDef.style}</div>
@@ -192,7 +223,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           </div>
         </div>
       )}
-      {!showDef && hovered && !hovered.def && phase !== 'options' && phase !== 'vs' && (
+      {!showDef && hovered && !hovered.def && !hovered.creator && phase !== 'options' && phase !== 'vs' && (
         <div className="select-info">
           <div className="info-name">{hovered.secret ? '???' : hovered.name}</div>
           <div className="info-style">{hovered.secret ? 'Secret final boss' : hovered.archetype}</div>
@@ -207,7 +238,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       {phase === 'options' && (
         <div className="select-options" data-testid="match-options">
           {optRows.includes('difficulty') && (
-            <OptRow active={optRows[optRow] === 'difficulty'} label="CPU DIFFICULTY" value={DIFFICULTIES[diff].name} onPrev={() => setDiff((d) => Math.max(0, d - 1))} onNext={() => setDiff((d) => Math.min(DIFFICULTIES.length - 1, d + 1))} />
+            <OptRow active={optRows[optRow] === 'difficulty'} label="CPU DIFFICULTY" value={DIFFICULTIES[diff].name} onPrev={() => setDiff((d) => Math.max(exhibitionMin, d - 1))} onNext={() => setDiff((d) => Math.min(DIFFICULTIES.length - 1, d + 1))} />
           )}
           <OptRow
             active={optRows[optRow] === 'arena'}

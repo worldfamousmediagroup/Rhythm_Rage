@@ -1,8 +1,9 @@
 import type { FighterDef } from '../../combat/types';
+import { CREATOR_PACK } from './creator';
 import { GRAVITY_X, MISS_VOLTAGE, MOON_PHANTOM, QUEEN_SOLARA, SHADOW_ANGEL, TITAN_SOUL } from './legends';
 
 /**
- * Character registry for the PUBLIC build: RHYTHM & RAGE — R&B LEGENDS.
+ * Character registry for the PUBLIC build: RHYTHM & BATTLE.
  *
  * 24 original fictional fighters plus a secret final boss. Only fighters whose gameplay is really
  * implemented have a `def`; the rest are shown on the select screen as COMING SOON and cannot be
@@ -24,6 +25,8 @@ export interface RosterEntry {
   art?: boolean;
   /** Secret boss: hidden identity, never selectable in this build. */
   secret?: boolean;
+  /** The owner's legendary creator fighter: selectable only once unlocked (see progression). */
+  creator?: boolean;
 }
 
 const e = (id: string, name: string, gender: 'male' | 'female', archetype: string, superName: string, def?: FighterDef, art = true): RosterEntry => ({
@@ -38,6 +41,11 @@ export const ROSTER: RosterEntry[] = [
   e('queen-solara', 'QUEEN SOLARA', 'female', 'Zoner', 'Solar Wrath', QUEEN_SOLARA),
   e('shadow-angel', 'SHADOW ANGEL', 'female', 'Trickster', 'Silent Eclipse', SHADOW_ANGEL),
   e('miss-voltage', 'MISS VOLTAGE', 'female', 'Rushdown', 'Electric Rhythm', MISS_VOLTAGE),
+  // the owner's private legendary fighter (present only in his private build)
+  ...(CREATOR_PACK
+    ? [{ id: CREATOR_PACK.id, name: CREATOR_PACK.legendary.name, gender: CREATOR_PACK.legendary.gender, archetype: CREATOR_PACK.legendary.archetype ?? 'Legendary',
+        superName: CREATOR_PACK.legendary.signature, def: CREATOR_PACK.legendary, art: true, secret: true, creator: true } satisfies RosterEntry]
+    : []),
   // coming soon
   e('silk-dynasty', 'SILK DYNASTY', 'male', 'Smooth counter-fighter', 'Velvet Impact'),
   e('royal-vex', 'ROYAL VEX', 'male', 'Showman striker', 'Royal Thunder', undefined, false),
@@ -61,7 +69,8 @@ export const ROSTER: RosterEntry[] = [
   { id: 'the-executive', name: 'THE EXECUTIVE', gender: 'male', archetype: 'Final boss', superName: 'Hostile Takeover', secret: true },
 ];
 
-export const PLAYABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable).map((r) => r.def!);
+/** Always-available fighters (the creator is added to selection only once unlocked). */
+export const PLAYABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable && !r.creator).map((r) => r.def!);
 
 export function getFighter(id: string): FighterDef {
   const f = PLAYABLE.find((d) => d.id === id);
@@ -74,5 +83,6 @@ export function rosterArt(id: string | undefined): { portrait: string; full: str
   const r = ROSTER.find((x) => x.id === id);
   if (!r?.art) return undefined;
   const base = import.meta.env.BASE_URL;
+  if (r.creator && CREATOR_PACK) return { portrait: base + CREATOR_PACK.portrait, full: base + CREATOR_PACK.art };
   return { portrait: `${base}assets/portraits/${r.id}.jpg`, full: `${base}assets/art/${r.id}.jpg` };
 }

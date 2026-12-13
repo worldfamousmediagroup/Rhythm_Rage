@@ -6,9 +6,10 @@ import { ProceduralCharacter } from '../characters/proceduralCharacter';
 import { SkinnedCharacter } from '../characters/skinnedCharacter';
 import { MODEL_REGISTRY } from '../characters/modelRegistry';
 import { createStudioEnvironment } from './studioEnvironment';
-import { FinalNoteDirector } from './finalNoteDirector';
+import { FinalNoteDirector, type FinaleFrame } from './finalNoteDirector';
 import type { FinaleState } from '../game-modes/matchSession';
 import { buildArena, type Arena } from '../arenas';
+import type { ArenaSurge } from '../arenas/underground';
 import { FightCamera, type CameraMode } from '../camera/fightCamera';
 import { CombatEffects } from '../effects/combatEffects';
 import type { AnimInput } from '../animations/poses';
@@ -243,6 +244,108 @@ export class BattleRenderer {
   }
 
   /** Battle rendering with interpolation between the previous and current sim state. */
+  private fxKey: [string, string] = ['', ''];
+  private finaleSlamDone = false;
+
+  /** Energy effects requested by the Final Note director (lightning around the winner, the slam). */
+  private finaleFx(fn: FinaleFrame, sim: Simulation, finale: FinaleState): void {
+    const w = fn.actors[finale.winner].pos;
+    const x = w?.x ?? sim.fighters[finale.winner].x;
+    if (finale.frame < 5) this.finaleSlamDone = false;
+    if (fn.lightning && Math.random() < 0.35) {
+      this.effects.spark(Math.random() < 0.6 ? 'gold' : 'crimson', x + (Math.random() - 0.5) * 0.8, 0.3 + Math.random() * 1.7, -0.2, 16);
+    }
+    if (fn.slam && !this.finaleSlamDone) {
+      this.finaleSlamDone = true;
+      const dir = Math.sign(sim.fighters[1 - finale.winner].x - x) || 1;
+      this.effects.shockwave(x + dir * 0.6, [1, 0.12, 0.1], 6);
+      this.effects.shockwave(x + dir * 0.6, [1, 0.75, 0.25], 4);
+      this.effects.spark('debris', x + dir * 0.6, 0.1, -0.2, 120);
+      this.effects.spark('gold', x + dir * 0.6, 0.4, -0.2, 120);
+      this.camera.shake(0.12);
+    }
+  }
+  private rageSparkT = [0, 0];
+
+  /**
+   * Move-driven visual effects keyed by MoveData.fx (fired once, on the first active frame), plus
+   * the gold lightning that crackles around a legendary fighter in Rage Mode.
+   */
+  private legendFx(sim: Simulation, i: number, x: number, y: number): void {
+    const f = sim.fighters[i];
+    const fx = this.effects;
+    const m = f.move;
+    if (f.def.legend && f.rage > 0) {
+      this.rageSparkT[i] -= 1;
+      if (this.rageSparkT[i] <= 0) {
+        this.rageSparkT[i] = 6 + Math.floor(Math.random() * 10);
+        fx.spark('gold', x + (Math.random() - 0.5) * 0.6, y + 0.4 + Math.random() * 1.4, -0.2, 14);
+      }
+    }
+    if (!m || f.state !== 'attack' || !m.fx || f.moveFrame < m.startup) return;
+    const key = `${m.id}:${sim.frame - f.moveFrame}`;
+    if (this.fxKey[i] === key) return;
+    this.fxKey[i] = key;
+    const hx = x + f.facing * 0.8;
+    switch (m.fx) {
+      case 'crimson-punch':
+        fx.spark('crimson', hx, y + 1.25, -0.2, 50);
+        fx.shockwave(hx, [1, 0.1, 0.1], 1.2);
+        break;
+      case 'mma-combo':
+        fx.spark('crimson', hx, y + 1.1, -0.2, 24);
+        break;
+      case 'guard-crush':
+        fx.spark('gold', hx, y + 1.1, -0.2, 40);
+        fx.spark('crimson', hx, y + 1.1, -0.2, 40);
+        break;
+      case 'crown-gold':
+        fx.showCrown(x, y + 2.35, 1.0);
+        fx.spark('gold', hx, y + 1.6, -0.2, 80);
+        break;
+      case 'ground-break':
+        fx.shockwave(hx, [1, 0.12, 0.1], 4.5);
+        fx.shockwave(hx, [1, 0.75, 0.25], 3);
+        fx.spark('debris', hx, y + 0.1, -0.2, 70);
+        fx.spark('crimson', hx, y + 0.2, -0.2, 60);
+        this.camera.shake(0.07);
+        break;
+      case 'legend-heal':
+        fx.spark('gold', x, y + 1.0, -0.2, 90);
+        break;
+      case 'legend-buff':
+        fx.showCrown(x, y + 2.35, 1.4);
+        fx.spark('gold', x, y + 1.2, -0.2, 70);
+        fx.spark('crimson', x, y + 1.2, -0.2, 50);
+        break;
+      case 'legend-super':
+        fx.showCrown(x, y + 2.35, 1.6);
+        fx.spark('gold', hx, y + 1.0, -0.2, 120);
+        fx.shockwave(hx, [1, 0.12, 0.1], 5);
+        fx.shockwave(hx, [1, 0.75, 0.25], 3.5);
+        fx.spark('debris', hx, y + 0.1, -0.2, 90);
+        this.camera.shake(0.1);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Home-stage reaction: the arena answers its owner's Rage Mode (energy colour) and Final Note (gold). */
+  private homeSurge(sim: Simulation, finale?: FinaleState): ArenaSurge | undefined {
+    if (finale?.state === 'playing') {
+      const w = sim.fighters[finale.winner];
+      if (w.def.homeArena === this.arenaId) return { color: [1, 0.78, 0.3], strength: Math.min(1, finale.frame / 40) };
+    }
+    for (const f of sim.fighters) {
+      if (f.rage > 0 && f.def.homeArena === this.arenaId) {
+        const c = Color3.FromHexString(f.def.energy ?? '#C8102E');
+        return { color: [c.r, c.g, c.b], strength: Math.min(1, f.rage / 30) };
+      }
+    }
+    return undefined;
+  }
+
   renderBattle(dt: number, sim: Simulation, alpha: number, finale?: FinaleState): void {
     this.time += dt;
     this.setCameraMode('battle');
@@ -252,7 +355,9 @@ export class BattleRenderer {
     const playing = finale?.state === 'playing';
     if (playing && !this.finale.active) this.finale.begin([sim.fighters[0].x, sim.fighters[1].x]);
     if (!playing && this.finale.active) this.finale.end();
-    const fn = playing ? this.finale.frame(finale!, sim.fighters[finale!.winner].def.model, this.settings.reducedMotion) : null;
+    const wdef = playing ? sim.fighters[finale!.winner].def : null;
+    const fn = playing ? this.finale.frame(finale!, wdef!.finalNote?.style ?? wdef!.model, this.settings.reducedMotion, wdef!.finalNote?.emblem ? import.meta.env.BASE_URL + wdef!.finalNote.emblem : undefined) : null;
+    if (fn && playing) this.finaleFx(fn, sim, finale!);
     sim.fighters.forEach((f, i) => {
       const rig = rigs[i];
       const x = f.prevX + (f.x - f.prevX) * alpha;
@@ -273,12 +378,16 @@ export class BattleRenderer {
       if (act) for (const m of rig.meshes) m.isVisible = act.visible;
       else for (const m of rig.meshes) if (!m.isVisible) m.isVisible = true;
       const a: AnimInput = {
-        model: rig.def.model, state: f.state, stateFrame: f.stateFrame, move: f.move, moveFrame: f.moveFrame,
+        model: rig.def.model, state: f.state,
+        // after a Final Note the beaten fighter stays down instead of replaying the fall
+        stateFrame: f.state === 'ko' && finale?.performed && !playing ? Math.max(f.stateFrame, 240) : f.stateFrame, move: f.move, moveFrame: f.moveFrame,
         crouching: f.crouching, vy: f.vy, time: sim.frame, lowGuard: f.buffer.isHeld(Btn.Down),
         override: act?.override,
       };
       rig.animate(a, dt, playing ? 1 : sim.freeze > 0 && sim.superFreezeOwner !== i ? 0 : 1);
-      this.effects.aura(i, f.rage > 0 ? new Vector3(x, y, 0) : null);
+      this.effects.setLegendAura(i, !!f.def.legend);
+      this.effects.aura(i, f.rage > 0 || f.buff > 0 ? new Vector3(x, y, 0) : null);
+      if (!playing) this.legendFx(sim, i, x, y);
     });
 
     const so = sim.superFreezeOwner;
@@ -287,8 +396,9 @@ export class BattleRenderer {
     this.camera.override = fn ? { pos: fn.camPos, target: fn.camTarget } : null;
     this.camera.update(dt, { x1: pos[0].x, y1: pos[0].y, x2: pos[1].x, y2: pos[1].y, focus, time: this.time });
     this.hype = Math.max(0.15, this.hype - dt * 0.15);
-    this.arena.update(this.time, sim.beatPhase, Math.min(1, this.hype));
-    this.effects.projectiles(sim.projectiles, this.time);
+    this.arena.update(this.time, sim.beatPhase, Math.min(1, this.hype), this.homeSurge(sim, finale));
+    this.effects.projectiles(sim.projectiles, this.time, (o) => !!sim.fighters[o]?.def.legend);
+    this.effects.tick(dt);
     if (this.showHitboxes) this.drawDebug(sim);
     else this.hideDebug();
     this.scene.render();

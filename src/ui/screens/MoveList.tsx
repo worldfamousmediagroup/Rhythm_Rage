@@ -16,6 +16,7 @@ const SLOT_INPUT: Record<keyof MoveMap, Tok[]> = {
   specialP: ['Special', 'LP'], specialK: ['Special', 'LK'], specialPB: ['back', 'Special', 'LP'], specialKB: ['back', 'Special', 'LK'],
   exP: ['fwd', 'Special', 'LP'], exK: ['fwd', 'Special', 'LK'],
   counterP: ['Block', 'LP'], counterK: ['Block', 'LK'],
+  abilityHeal: ['Block', 'Special'], abilityBuff: ['Special', 'Throw'],
   super: ['Super'],
 };
 
@@ -68,6 +69,7 @@ const SECTIONS: { title: string; slots: (keyof MoveMap)[] }[] = [
   { title: 'CINEMATIC SUPER (2 METER LEVELS)', slots: ['super'] },
   { title: 'THROWS', slots: ['throw', 'throwB'] },
   { title: 'COUNTERS', slots: ['counterP', 'counterK'] },
+  { title: 'LEGENDARY ABILITIES (1 METER LEVEL, ONCE PER ROUND)', slots: ['abilityHeal', 'abilityBuff'] },
 ];
 
 /** Frame advantage on block (positive = attacker recovers first). */
@@ -80,6 +82,9 @@ function onBlock(m: MoveData): string {
 function detail(m: MoveData): string {
   const t: string[] = [];
   if (m.projectile) t.push('projectile');
+  if (m.heal) t.push(`restores ${Math.round(m.heal.fraction * 100)}% health, ${m.heal.usesPerRound}× per round`);
+  if (m.empower) t.push(`+${Math.round((m.empower.damageMul - 1) * 100)}% damage, ${Math.round(m.empower.damageReduction * 100)}% less damage taken for ${Math.round(m.empower.frames / 60)} s`);
+  if (m.meterCost && (m.heal || m.empower)) t.push(`costs ${m.meterCost / 100} meter level`);
   if (m.hits) t.push(`${m.hits} hits`);
   if (m.launch) t.push('launches');
   if (m.knockdown) t.push('knockdown');
@@ -172,6 +177,16 @@ export function MoveList({ def, onBack }: { def: FighterDef; onBack: () => void 
               <div>
                 <b>RAGE MODE · {def.rageMode.name.toUpperCase()}</b>: <Inputs toks={['Block', 'Super']} dev={dev} /> at {Math.round(RAGE_HEALTH_THRESHOLD * 100)}% health or less with 1 meter
                 level, once per round. {def.rageMode.desc}
+              </div>
+            )}
+            {def.legend?.scars && (
+              <div>
+                <b>PASSIVE · BEAUTIFUL SCARS</b>: {Math.round(def.legend.scars.ratio * 100)}% of the damage he takes becomes Rhythm Meter, up to {def.legend.scars.capPerRound / 100} meter level per round.
+              </div>
+            )}
+            {def.legend && (
+              <div>
+                <b>LEGENDARY MODIFIERS</b>: health {Math.round(def.physics.maxHealth / 10)}%, damage {Math.round(def.legend.damageMul * 100)}%, speed {Math.round(def.legend.speedMul * 100)}%, damage taken −{Math.round(def.legend.damageReduction * 100)}%, meter {Math.round((def.tuning?.meterGainMul ?? 1) * 100)}%, counters {Math.round(def.legend.counterDamageMul * 100)}%.
               </div>
             )}
             {def.finalNote && (

@@ -1,4 +1,4 @@
-# RHYTHM & RAGE: R&B LEGENDS
+# RHYTHM & BATTLE
 
 **The Stage Is Now a Battleground.**
 

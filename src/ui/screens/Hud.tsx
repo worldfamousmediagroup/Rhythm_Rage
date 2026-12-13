@@ -17,7 +17,7 @@ export function Hud() {
   const [a, b] = sim.fighters;
   const now = performance.now();
   const timer = sim.timerSeconds;
-  const callouts = s.callouts.filter((c) => now - c.t < (c.kind === 'big' ? 1600 : CALLOUT_MS));
+  const callouts = s.callouts.filter((c) => now - c.t < (c.kind === 'big' ? 1600 : c.kind === 'quote' ? 3200 : CALLOUT_MS));
   const training = s.opts.mode === 'training';
   return (
     <div className={`hud ${s.finale.state === 'playing' ? 'cinematic' : ''}`} data-testid="hud">
@@ -53,6 +53,7 @@ export function Hud() {
         </div>
       )}
       {s.finale.state === 'playing' && s.finale.frame > 30 && <div className="finale-skip">Press any button to skip</div>}
+      {s.finale.state === 'playing' && <FinaleText />}
       {training && <TrainingPanel />}
       <div className="hud-hint">ESC / START: PAUSE</div>
     </div>
@@ -103,7 +104,12 @@ function MeterBar({ f, side }: { f: Fighter; side: 'left' | 'right' }) {
         RHYTHM <b className={`lvl lvl${level}`}>{METER_LEVEL_NAMES[level]}</b>
         {canSuper && <span className="ready">SUPER READY</span>}
         {canRage && <span className="ready rage">RAGE READY</span>}
-        {f.rage > 0 && <span className="ready rage pulse">RAGE MODE</span>}
+        {f.rage > 0 && (
+          <span className="ready rage pulse">
+            {f.def.rageMode?.displayRating ? `RAGE · ${f.def.rageMode.displayRating} OVR` : 'RAGE MODE'}
+          </span>
+        )}
+        {f.buff > 0 && <span className="ready buff">POWERED UP</span>}
       </div>
       <div className="meter-cells">
         {Array.from({ length: METER_MAX / METER_PER_LEVEL }, (_, i) => (
@@ -226,4 +232,25 @@ function superLabel(player: number): string {
   const labels = PAD_LABELS[padFamily(pad?.id ?? '')];
   const combo = app.input.padBindings.Super[0] ?? [6];
   return combo.map((b) => labels[b] ?? `B${b}`).join(' + ');
+}
+
+/** A Final Note's on-screen line and closing win banner (fighters that define them). */
+function FinaleText() {
+  const s = app.session!;
+  const fin = s.finale;
+  const def = s.sim.fighters[fin.winner]?.def;
+  const fn = def?.finalNote;
+  if (!fn?.line && !fn?.winText) return null;
+  const lineFrom = fin.length - 120;
+  return (
+    <div className="finale-text" data-testid="final-note-text">
+      {fn.line && fin.frame >= lineFrom && <div className="finale-line">“{fn.line}”</div>}
+      {fn.winText && fin.frame >= fin.length - 60 && (
+        <div className="finale-win">
+          <div className="fw-1">{fn.winText[0]}</div>
+          <div className="fw-2">{fn.winText[1]}</div>
+        </div>
+      )}
+    </div>
+  );
 }

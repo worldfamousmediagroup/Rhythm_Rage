@@ -1,8 +1,8 @@
-/** Original metallic RHYTHM & RAGE logo, drawn in SVG (no external art). */
-export function Logo({ size = 1, tagline = false }: { size?: number; tagline?: boolean }) {
+/** Original metallic RHYTHM & BATTLE logo, drawn in SVG (no external art). No subtitle by design. */
+export function Logo({ size = 1 }: { size?: number; tagline?: boolean }) {
   return (
-    <div className="logo" style={{ transform: `scale(${size})` }} aria-label="Rhythm and Rage: R&B Legends">
-      <svg viewBox="0 0 900 330" width="900" height="330" role="img">
+    <div className="logo" style={{ transform: `scale(${size})` }} aria-label="Rhythm and Battle">
+      <svg viewBox="0 0 900 290" width="900" height="290" role="img">
         <defs>
           <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#ffffff" />
@@ -35,12 +35,9 @@ export function Logo({ size = 1, tagline = false }: { size?: number; tagline?: b
           <text x="450" y="128" fontSize="132" fill="url(#silver)" stroke="#2b2d33" strokeWidth="3" letterSpacing="6">RHYTHM</text>
           <text x="450" y="128" fontSize="132" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1" letterSpacing="6">RHYTHM</text>
           <text x="236" y="218" fontSize="84" fill="url(#gold)" stroke="#2b1f05" strokeWidth="2">&amp;</text>
-          <text x="500" y="250" fontSize="150" fill="url(#crimson)" stroke="#2a0008" strokeWidth="3" letterSpacing="8" filter="url(#glowRed)">RAGE</text>
-          <rect x="190" y="268" width="520" height="3" fill="url(#gold)" />
-          <text x="450" y="312" fontSize="38" fill="#F5F5F7" letterSpacing="18" fontStyle="normal" fontFamily="'Arial Narrow', Arial, sans-serif" fontWeight="700">R&amp;B LEGENDS</text>
+          <text x="520" y="250" fontSize="138" fill="url(#crimson)" stroke="#2a0008" strokeWidth="3" letterSpacing="6" filter="url(#glowRed)">BATTLE</text>
         </g>
       </svg>
-      {tagline && <div className="tagline">THE STAGE IS NOW A BATTLEGROUND</div>}
     </div>
   );
 }

@@ -217,7 +217,7 @@ export class Simulation {
       buf.consume(Btn.Super);
       if (!this.canRage(f) || f.state === 'attack' || f.inHitOrBlockStun) return;
       f.meter -= C.RAGE_COST;
-      f.rage = C.RAGE_FRAMES;
+      f.rage = f.def.rageMode?.frames ?? C.RAGE_FRAMES;
       f.rageUsed = true;
       this.events.push({ type: 'special', player: f.idx, moveId: 'rage', super: false });
       return;
@@ -256,6 +256,9 @@ export class Simulation {
     }
 
     if (!f.actionable) return;
+
+    const ab = this.readAbility(f);
+    if (ab) return this.startMove(f, ab);
 
     const sp = this.readSpecial(f);
     if (sp) return this.startMove(f, sp);
@@ -313,6 +316,36 @@ export class Simulation {
 
   private canRage(f: Fighter): boolean {
     return !f.rageUsed && f.rage === 0 && f.meter >= C.RAGE_COST && f.health / f.maxHealth <= C.RAGE_HEALTH_THRESHOLD;
+  }
+
+  /** Legendary abilities: Block + Special = recovery, Special + Throw = power-up. Limited uses, meter costs. */
+  private readAbility(f: Fighter): MoveData | null {
+    const buf = f.buffer;
+    const fr = this.frame;
+    const mm = f.def.moveMap;
+    const attackBtn = buf.buffered(Btn.LP, fr) || buf.buffered(Btn.HP, fr) || buf.buffered(Btn.LK, fr) || buf.buffered(Btn.HK, fr);
+    const usable = (id: string | undefined): MoveData | null => {
+      const m = id ? f.def.moves[id] : undefined;
+      if (!m) return null;
+      const limit = m.heal?.usesPerRound ?? m.empower?.usesPerRound ?? Infinity;
+      if ((f.abilityUses[m.id] ?? 0) >= limit) return null;
+      if (f.meter < (m.meterCost ?? 0)) return null;
+      if (m.empower && f.buff > 0) return null;
+      if (m.heal && f.health >= f.maxHealth) return null;
+      return m;
+    };
+    if (mm.abilityHeal && !attackBtn && buf.isHeld(Btn.Block) && buf.buffered(Btn.Special, fr)) {
+      const m = usable(mm.abilityHeal);
+      buf.consume(Btn.Special);
+      return m;
+    }
+    if (mm.abilityBuff && buf.buffered(Btn.Throw, fr) && (buf.isHeld(Btn.Special) || buf.buffered(Btn.Special, fr))) {
+      const m = usable(mm.abilityBuff);
+      buf.consume(Btn.Throw);
+      buf.consume(Btn.Special);
+      return m;
+    }
+    return null;
   }
 
   private readSpecial(f: Fighter): MoveData | null {
@@ -396,7 +429,7 @@ export class Simulation {
   private advance(f: Fighter): void {
     f.stateFrame++;
     const p = f.def.physics;
-    const spd = f.rage > 0 ? (f.def.rageMode?.speedMul ?? 1) : 1;
+    const spd = (f.rage > 0 ? (f.def.rageMode?.speedMul ?? 1) : 1) * (f.def.legend?.speedMul ?? 1);
     switch (f.state) {
       case 'walkF':
         f.x += f.facing * p.walkForward * spd;
@@ -439,6 +472,16 @@ export class Simulation {
             f.facing = (o.x > f.x ? 1 : -1) as 1 | -1;
           } else f.x -= f.facing * 2.6;
           this.events.push({ type: 'teleport', player: f.idx, x: f.x });
+        }
+        if ((m.heal || m.empower) && f.moveFrame === m.startup + 1) {
+          f.abilityUses[m.id] = (f.abilityUses[m.id] ?? 0) + 1;
+          if (m.heal) f.health = Math.min(f.maxHealth, f.health + Math.round(f.maxHealth * m.heal.fraction));
+          if (m.empower) {
+            f.buff = m.empower.frames;
+            f.buffDamageMul = m.empower.damageMul;
+            f.buffReduction = m.empower.damageReduction;
+          }
+          this.events.push({ type: 'ability', player: f.idx, moveId: m.id });
         }
         if (m.projectile && f.moveFrame === m.startup + 1) {
           this.projectiles.push({
@@ -732,7 +775,10 @@ export class Simulation {
   }
 
   private damageMul(att: Fighter, def: Fighter): number {
-    return (att.rage > 0 ? (att.def.rageMode?.damageMul ?? C.RAGE_DAMAGE_MUL) : 1) * def.def.physics.defenseMul;
+    const out = (att.rage > 0 ? (att.def.rageMode?.damageMul ?? C.RAGE_DAMAGE_MUL) : 1) * (att.def.legend?.damageMul ?? 1) * (att.buff > 0 ? att.buffDamageMul : 1);
+    // Damage reductions add up but are capped so nothing becomes invulnerable.
+    const red = Math.min(0.5, (def.def.legend?.damageReduction ?? 0) + (def.buff > 0 ? def.buffReduction : 0) + (def.rage > 0 ? def.def.rageMode?.damageReduction ?? 0 : 0));
+    return out * def.def.physics.defenseMul * (1 - red);
   }
 
   private hasArmor(f: Fighter): boolean {
@@ -745,6 +791,14 @@ export class Simulation {
 
   private dealDamage(att: Fighter, def: Fighter, dmg: number): void {
     att.stats.damageDealt += dmg;
+    const scars = def.def.legend?.scars;
+    if (scars && dmg > 0) {
+      const gain = Math.min(dmg * scars.ratio, scars.capPerRound - def.scarsGained);
+      if (gain > 0) {
+        def.scarsGained += gain;
+        this.gainMeter(def, gain);
+      }
+    }
     if (this.training && this.config.training?.infiniteHealth) {
       def.health = Math.max(1, def.health - dmg);
     } else {
@@ -796,7 +850,7 @@ export class Simulation {
     const minScale = m.kind === 'super' ? C.SUPER_SCALE_MIN : C.COMBO_SCALE_MIN;
     const step = att.def.tuning?.comboScaleStep ?? C.COMBO_SCALE_STEP;
     const scale = Math.max(minScale, 1 - step * Math.max(0, n - 1));
-    const dmg = Math.max(1, Math.round(m.damage * scale * (counter ? C.COUNTER_DAMAGE_MUL : 1) * this.damageMul(att, def)));
+    const dmg = Math.max(1, Math.round(m.damage * scale * (counter ? C.COUNTER_DAMAGE_MUL * (att.def.legend?.counterDamageMul ?? 1) : 1) * this.damageMul(att, def)));
     this.dealDamage(att, def, dmg);
     def.comboHits++;
     def.comboDamage += dmg;
@@ -848,9 +902,10 @@ export class Simulation {
 
   private postFrame(f: Fighter): void {
     if (f.rage > 0) f.rage--;
+    if (f.buff > 0) f.buff--;
     if (f.state !== 'blockstun' && f.state !== 'block') {
       f.guardIdle++;
-      if (f.guardIdle > C.GUARD_REGEN_DELAY) f.guard = Math.min(C.GUARD_MAX, f.guard + C.GUARD_REGEN);
+      if (f.guardIdle > C.GUARD_REGEN_DELAY) f.guard = Math.min(C.GUARD_MAX, f.guard + C.GUARD_REGEN * (f.def.legend?.guardRegenMul ?? 1));
     }
     // Combo ends when the defender is free again.
     const inCombo = f.state === 'hitstun' || f.state === 'airHit' || f.state === 'knockdown' || f.state === 'guardBreak' || f.state === 'thrown';

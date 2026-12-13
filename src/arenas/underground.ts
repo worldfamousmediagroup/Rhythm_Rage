@@ -10,6 +10,12 @@ import type { GraphicsQuality } from '../settings/settings';
  * Built entirely from procedural geometry/textures (original, no external assets).
  * Crowd and props are pure decoration: they never touch the combat simulation.
  */
+/** A fighter's home-stage reaction (e.g. Rage Mode): colour and strength 0..1. */
+export interface ArenaSurge {
+  color: [number, number, number];
+  strength: number;
+}
+
 export interface Arena {
   id: string;
   root: TransformNode;
@@ -17,7 +23,7 @@ export interface Arena {
   mirror: MirrorTexture | null;
   glow: Mesh[];
   /** Per render frame. beat: 0..1 phase within the beat; hype: 0..1 crowd excitement. */
-  update(timeSec: number, beat: number, hype: number): void;
+  update(timeSec: number, beat: number, hype: number, surge?: ArenaSurge): void;
   setRenderList(meshes: Mesh[]): void;
   dispose(): void;
 }

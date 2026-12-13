@@ -1,5 +1,6 @@
 import generated from '../data/characterModels.generated.json';
 import type { ClipConfig, ClipInfo } from '../animations/clipSelect';
+import { CREATOR_PACK } from '../data/fighters/creator';
 
 /**
  * Character model registry: the swappable part of the character pipeline.
@@ -65,6 +66,10 @@ export const MODEL_REGISTRY: Record<string, ModelEntry> = {
   ...legend('queen-solara', { moves: {}, victory: 'victory2', intro: 'sing' }),
   ...legend('shadow-angel', { moves: {}, victory: 'victory', intro: 'intro' }),
   ...legend('miss-voltage', { moves: {}, victory: 'dance', intro: 'dance' }),
+  // the owner's private creator model (private build only)
+  ...(CREATOR_PACK
+    ? { [CREATOR_PACK.legendary.model]: { ...CREATOR_PACK.model, materialSlots: Object.fromEntries(CREATOR_PACK.model.materials.map((m) => [m, [m]])) } }
+    : {}),
 };
 
 /** R&B Legends models: every material is its own costume colour slot (slot name = material name). */
