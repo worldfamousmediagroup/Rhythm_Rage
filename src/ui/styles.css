@@ -439,3 +439,24 @@ img.vs-art { object-fit: contain; object-position: 50% 100%; background: transpa
 .fn-dev .fn-json { width: 100%; min-height: 160px; font-family: monospace; font-size: 12px; }
 .fn-card img.portrait, .fn-pick-item img.portrait { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .pad-toast { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60; padding: 8px 16px; background: rgba(8,9,13,0.9); border: 1px solid var(--crimson); font-size: 13px; letter-spacing: 1px; color: #fff; pointer-events: none; }
+
+/* Arcade ladder */
+.arcade-fighter { font-family: var(--display); letter-spacing: 3px; color: #c9cbd2; margin-left: 18px; }
+.arcade-ladder { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin: 10px 0 14px; }
+.arcade-rung { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; background: rgba(255,255,255,0.04); border-top: 2px solid #333; text-align: center; }
+.arcade-rung.current { border-top-color: var(--crimson); background: rgba(225,29,72,0.14); transform: translateY(-6px); }
+.arcade-rung.beaten { opacity: 0.55; }
+.arcade-rung.boss { border-top-color: var(--gold, #f5c451); }
+.arcade-rung-n { font-family: var(--display); font-size: 14px; letter-spacing: 2px; color: #8d9098; }
+.arcade-rung.boss .arcade-rung-n { color: var(--gold, #f5c451); }
+.arcade-rung-art { width: 100%; aspect-ratio: 1; overflow: hidden; }
+.arcade-rung-art img.portrait, .arcade-rung-art .portrait-wrap { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.arcade-rung-art .random-tile { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 40px; background: #111; color: var(--gold, #f5c451); }
+.arcade-rung-name { font-family: var(--display); font-size: 13px; letter-spacing: 1px; color: #fff; }
+.arcade-rung-meta { font-size: 10px; color: #9a9ca4; }
+.arcade-rung-state { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: #7ad37a; }
+.arcade-rung-state.next { color: var(--crimson); }
+.arcade-next { font-size: 14px; color: #dcdde2; }
+.arcade-menu { max-width: 360px; margin-top: 10px; }
+.arcade-ending { text-align: center; margin: 4px 0 8px; }
+.arcade-ending-title { font-family: var(--display); font-size: 40px; letter-spacing: 6px; color: var(--gold, #f5c451); }

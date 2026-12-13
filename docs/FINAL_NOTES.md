@@ -27,7 +27,7 @@ Private legendary fighters keep their scripts in the git-ignored `src/private/fi
 
 ## Status
 - **Built:** one primary Final Note for each of the 24 roster fighters and The Executive, plus the private legends. There is one Stage Finale, *Studio Feedback*, on The Recording Studio. Practice mode, the collection with completion %, and developer controls are done. The developer controls are owner builds only.
-- **Planned, shown as locked:** Encore and Ultimate Final Notes for every fighter. Their unlock text names Arcade and tournament wins, but neither mode exists yet.
+- **Planned, shown as locked:** Encore and Ultimate Final Notes for every fighter. Arcade wins are counted per fighter (Encore progress); tournament mode does not exist yet.
 - **Planned:** Stage Finales for the painted arenas. They need 3D set pieces; the painted backdrops are flat images. See `PLANNED_STAGE_FINALES` in `stage.ts` for each one's requirements.
 - **Planned:** Duet finishers, which need tag-team gameplay.
 

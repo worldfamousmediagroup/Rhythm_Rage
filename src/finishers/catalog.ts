@@ -320,6 +320,6 @@ export const PRIMARY_FINAL_NOTES: FinisherScript[] = [
 
 /** Encore / Ultimate slots: designed into the system, not built yet, never playable. */
 export const PLANNED_SLOTS = (owner: string) => [
-  { id: `${owner}.encore`, owner, slot: 'encore' as const, requirement: 'Win 10 Arcade matches with this fighter' },
+  { id: `${owner}.encore`, owner, slot: 'encore' as const, requirement: 'Win 10 Arcade fights with this fighter' },
   { id: `${owner}.ultimate`, owner, slot: 'ultimate' as const, requirement: 'Win a tournament with this fighter' },
 ];

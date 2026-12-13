@@ -17,7 +17,7 @@ interface Item {
 export function MainMenu({ onSelect }: { onSelect: (m: SelectMode) => void }) {
   const items: Item[] = [
     { label: 'PLAY NOW', desc: 'Pick a fighter and an opponent and step straight onto the stage against the CPU.', ready: true, action: () => onSelect('cpu') },
-    { label: 'ARCADE MODE', desc: 'Climb a ladder of increasingly dangerous rivals up to THE EXECUTIVE. Coming in a later milestone.', ready: false },
+    { label: 'ARCADE MODE', desc: 'Pick a fighter and climb a ladder of six rivals that get tougher every fight, then face THE EXECUTIVE.', ready: true, action: () => onSelect('arcade') },
     { label: 'VERSUS MODE', desc: 'Local two-player battles. Two controllers, or share one keyboard (P1: WASD + JKLI, P2: Arrows + Numpad).', ready: true, action: () => onSelect('versus') },
     { label: 'STORY MODE', desc: 'The fight for the Platinum Crown. Original story, planned for a future phase.', ready: false },
     { label: 'TRAINING MODE', desc: 'Unlimited health and time, hitbox view, frame data, input history and dummy settings.', ready: true, action: () => onSelect('training') },

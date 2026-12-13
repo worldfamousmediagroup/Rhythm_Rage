@@ -11,6 +11,7 @@ import { Results } from './screens/Results';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { FinishersScreen, loadFinisherOverrides } from './screens/FinishersScreen';
 import { FightersScreen } from './screens/FightersScreen';
+import { ArcadeScreen } from './screens/ArcadeScreen';
 import { Credits } from './screens/Credits';
 import { PLAYABLE } from '../data/fighters';
 import { OWNER_TOOLS } from '../dev/ownerTools';
@@ -96,6 +97,7 @@ export function App() {
           {a.session.sim.phase === 'matchOver' && <Results onCharacterSelect={() => app.go('select')} />}
         </>
       )}
+      {screen === 'arcade' && <ArcadeScreen />}
       {screen === 'settings' && <SettingsScreen onBack={() => app.go('menu')} />}
       {screen === 'fighters' && <FightersScreen onBack={() => app.go('menu')} />}
       {screen === 'finishers' && <FinishersScreen onBack={() => app.go('menu')} />}

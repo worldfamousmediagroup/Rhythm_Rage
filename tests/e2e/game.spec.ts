@@ -234,3 +234,43 @@ test('Final Note screen: collection, practice command and cinematic preview with
   await expect(page.getByTestId('final-note-banner')).toContainText('THE LAST ECLIPSE', { timeout: 120_000, ignoreCase: true });
   expect(errors).toEqual([]);
 });
+
+test('Arcade: pick a fighter, see the ladder, win fight 1 and move up to fight 2', async ({ page }) => {
+  test.setTimeout(420_000);
+  const errors = await boot(page, { finalNoteWindow: 5 });
+  await press(page, 'Enter');
+  await page.getByTestId('menu-arcade-mode').click();
+  await expect(page.getByTestId('character-select')).toBeVisible();
+  await page.getByTestId('tile-moon-phantom').click();
+  await expect(page.getByTestId('match-options')).toBeVisible();
+  await page.getByTestId('fight-button').click();
+  await expect(page.getByTestId('arcade-ladder')).toBeVisible();
+  await expect(page.getByTestId('arcade-rung-0')).toHaveClass(/current/);
+  await expect(page.getByTestId('arcade-rung-6')).toContainText('???');
+  await page.getByTestId('arcade-fight').click();
+  await expect(page.getByTestId('hud')).toBeVisible({ timeout: 90_000 });
+  await expect.poll(async () => (await sim(page))?.phase, { timeout: 60_000 }).toBe('fight');
+  await page.evaluate(() => {
+    const s = (window as any).__rr.session.sim;
+    s.fighters[1].health = 1;
+    s.fighters[0].x = s.fighters[1].x - 0.9;
+  });
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.press('KeyJ');
+        return (await sim(page))?.phase;
+      },
+      { timeout: 90_000, intervals: [400] },
+    )
+    .not.toBe('fight');
+  await expect(page.getByTestId('results')).toBeVisible({ timeout: 200_000 });
+  await expect(page.getByTestId('results-arcade')).toContainText('FIGHT 1 OF 7');
+  await page.getByTestId('results-next-fight').click();
+  await expect(page.getByTestId('arcade-ladder')).toBeVisible();
+  await expect(page.getByTestId('arcade-rung-0')).toHaveClass(/beaten/);
+  await expect(page.getByTestId('arcade-rung-1')).toHaveClass(/current/);
+  const wins = await page.evaluate(() => JSON.parse(localStorage.getItem('rr.progress.v1') || '{}').arcade?.['moon-phantom']?.wins);
+  expect(wins).toBe(1);
+  expect(errors).toEqual([]);
+});

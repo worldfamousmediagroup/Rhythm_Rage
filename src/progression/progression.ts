@@ -20,6 +20,13 @@ export interface Progress {
   creator: CreatorProgress;
   /** Final Notes performed in matches, by finisher id. */
   finishers: Record<string, number>;
+  /** Arcade mode, by fighter id: fights won and full ladders cleared. */
+  arcade: Record<string, ArcadeProgress>;
+}
+
+export interface ArcadeProgress {
+  wins: number;
+  clears: number;
 }
 
 export interface CreatorProgress {
@@ -40,13 +47,13 @@ export interface CreatorUnlockRules {
 
 export const EMPTY_PROGRESS: Progress = {
   version: 1, matches: 0, wins: 0, losses: 0, draws: 0, highestCombo: 0, knockouts: 0, perfects: 0, specials: 0, supers: 0, platinumPoints: 0, fighterUse: {},
-  unlocks: {}, creator: { streak: 0, challengeDone: false, mode: 'legendary' }, finishers: {},
+  unlocks: {}, creator: { streak: 0, challengeDone: false, mode: 'legendary' }, finishers: {}, arcade: {},
 };
 
 /** Fills fields added after a save was written (older saves stay valid). */
 function normalize(p: Partial<Progress>): Progress {
   const base = structuredClone(EMPTY_PROGRESS);
-  return { ...base, ...p, unlocks: { ...(p.unlocks ?? {}) }, creator: { ...base.creator, ...(p.creator ?? {}) }, finishers: { ...(p.finishers ?? {}) } };
+  return { ...base, ...p, unlocks: { ...(p.unlocks ?? {}) }, creator: { ...base.creator, ...(p.creator ?? {}) }, finishers: { ...(p.finishers ?? {}) }, arcade: { ...(p.arcade ?? {}) } };
 }
 
 const KEY = 'rr.progress.v1';
@@ -166,4 +173,10 @@ export function importSave(json: string): Progress {
 /** Counts a Final Note performed in a match (collection progress). */
 export function recordFinisher(p: Progress, id: string): Progress {
   return { ...p, finishers: { ...p.finishers, [id]: (p.finishers[id] ?? 0) + 1 } };
+}
+
+/** An Arcade fight was won (and maybe the whole ladder cleared) with this fighter. */
+export function recordArcadeWin(p: Progress, fighter: string, cleared: boolean): Progress {
+  const cur = p.arcade[fighter] ?? { wins: 0, clears: 0 };
+  return { ...p, arcade: { ...p.arcade, [fighter]: { wins: cur.wins + 1, clears: cur.clears + (cleared ? 1 : 0) } } };
 }

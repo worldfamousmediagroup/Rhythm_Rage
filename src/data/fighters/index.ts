@@ -59,6 +59,24 @@ function standIn(id: string, name: string, gender: 'male' | 'female', archetype:
   return { id, name, gender, archetype, superName, def, art, standIn: { base: base.name } };
 }
 
+/**
+ * The Arcade final boss. CPU only, never selectable. His own kit is not built yet, so this is a boss STAND-IN on
+ * Titan Soul's moves and body, with more health and harder hits.
+ */
+function executiveBoss(): RosterEntry {
+  const base = standIn('the-executive', 'THE EXECUTIVE', 'male', 'Final boss', 'Hostile Takeover', TITAN_SOUL, false);
+  const moves = Object.fromEntries(Object.entries(base.def!.moves).map(([k, m]) => [k, { ...m, damage: Math.round(m.damage * 1.1) }]));
+  const def: FighterDef = {
+    ...base.def!,
+    title: 'Final boss (stand-in kit: plays as Titan Soul)',
+    bio: "The man who owns every contract in the city. BOSS STAND-IN: The Executive's own moves, model and voice are not built yet, so this version borrows Titan Soul's fighting style and 3D body, with 30% more health and 10% harder hits.",
+    physics: { ...base.def!.physics, maxHealth: Math.round(base.def!.physics.maxHealth * 1.3) },
+    moves,
+    playable: false,
+  };
+  return { ...base, def };
+}
+
 export const ROSTER: RosterEntry[] = [
   // the first six (playable)
   e('moon-phantom', 'MOON PHANTOM', 'male', 'Evasive technician', 'Eclipse Strike', MOON_PHANTOM),
@@ -95,13 +113,16 @@ export const ROSTER: RosterEntry[] = [
   standIn('nova-soul', 'NOVA SOUL', 'female', 'Cosmic mixup', 'Cosmic Shift', SHADOW_ANGEL),
   standIn('lady-thunder', 'LADY THUNDER', 'female', 'Vocal powerhouse', 'Vocal Thunder', QUEEN_SOLARA),
   // secret final boss
-  { id: 'the-executive', name: 'THE EXECUTIVE', gender: 'male', archetype: 'Final boss', superName: 'Hostile Takeover', secret: true },
+  { ...executiveBoss(), secret: true },
 ];
 
 /** The fully built fighters (no stand-ins, no creator). */
 export const PLAYABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable && !r.creator && !r.standIn && !r.privateLegend).map((r) => r.def!);
 /** Everything a player can pick right now, stand-ins included (the creator is added once unlocked). */
 export const SELECTABLE: FighterDef[] = ROSTER.filter((r) => r.def?.playable && !r.creator).map((r) => r.def!);
+
+/** The Arcade final boss (CPU only). */
+export const EXECUTIVE_BOSS: FighterDef | undefined = ROSTER.find((r) => r.id === 'the-executive')?.def;
 
 export function getFighter(id: string): FighterDef {
   const f = SELECTABLE.find((d) => d.id === id);

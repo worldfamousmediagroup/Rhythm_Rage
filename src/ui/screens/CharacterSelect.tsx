@@ -12,7 +12,7 @@ import { personalArt } from '../../personal/personalPack';
 import { CREATOR_PACK, creatorDef, creatorUnlocked as creatorUnlockedFn } from '../../data/fighters/creator';
 import { LegendaryCard } from './LegendaryCard';
 
-export type SelectMode = 'cpu' | 'versus' | 'training';
+export type SelectMode = 'cpu' | 'versus' | 'training' | 'arcade';
 
 
 export function CharacterSelect({ mode }: { mode: SelectMode }) {
@@ -43,7 +43,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   };
   const creatorEntryDef = (r: (typeof ROSTER)[number] | undefined) =>
     r?.creator ? (exhibitionOpen ? creatorDef('legendary') : creatorDef(app.progress.creator.mode)) : r?.def;
-  const hoveredDef = hovered?.creator ? (isLocked(hovered.id) ? undefined : creatorEntryDef(hovered)) : hovered?.def;
+  const hoveredDef = hovered?.creator ? (isLocked(hovered.id) ? undefined : creatorEntryDef(hovered)) : hovered?.secret ? undefined : hovered?.def;
 
   // Live 3D preview of the current picks / hovered fighter.
   useEffect(() => {
@@ -76,7 +76,11 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
     const next: [FighterDef | null, FighterDef | null] = [...picks];
     next[who] = def;
     setPicks(next);
-    if (phase === 'p1') {
+    if (phase === 'p1' && mode === 'arcade') {
+      // Arcade: the ladder picks the opponents
+      setPhase('options');
+      setOptRow(0);
+    } else if (phase === 'p1') {
       setPhase('p2');
       setCursor(Math.min(1, PLAYABLE.length - 1));
     } else setPhase('options');
@@ -100,6 +104,11 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   };
 
   const start = () => {
+    if (mode === 'arcade') {
+      app.updateSettings({ difficulty: diff });
+      app.startArcade(picks[0]!, costumes[0], diff);
+      return;
+    }
     const arenaId = resolveArena(ARENAS[arena].id);
     setChosenArena(arenaId);
     setPhase('vs');
@@ -121,7 +130,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
 
   // fighting the creator before he is unlocked (the exhibition) keeps the challenge difficulty
   const exhibitionMin = CREATOR_PACK && picks[1]?.id === CREATOR_PACK.id && !creatorUnlocked ? CREATOR_PACK.unlock.minDifficulty : 0;
-  const optRows = mode === 'versus' ? ['arena', 'fight'] : ['difficulty', 'arena', 'fight'];
+  const optRows = mode === 'versus' ? ['arena', 'fight'] : mode === 'arcade' ? ['difficulty', 'fight'] : ['difficulty', 'arena', 'fight'];
 
   useMenuNav(
     {
@@ -153,7 +162,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       back: () => {
         if (phase === 'p1') app.go('menu');
         else if (phase === 'p2') repick(0);
-        else if (phase === 'options') repick(1);
+        else if (phase === 'options') repick(mode === 'arcade' ? 0 : 1);
       },
     },
     phase !== 'vs',
@@ -169,7 +178,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   });
 
   const showDef = phase === 'p1' || phase === 'p2' ? hoveredDef : null;
-  const p2Label = mode === 'cpu' ? 'CPU' : mode === 'training' ? 'DUMMY' : 'PLAYER 2';
+  const p2Label = mode === 'cpu' ? 'CPU' : mode === 'training' ? 'DUMMY' : mode === 'arcade' ? 'RIVALS' : 'PLAYER 2';
 
   return (
     <div className="select-screen" data-testid="character-select">
@@ -177,7 +186,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       <StageArt def={picks[1] ?? (phase === 'p2' ? hoveredDef ?? null : null)} side="right" picked={!!picks[1]} />
       <div className="select-header">
         <div className="select-title">SELECT YOUR FIGHTER</div>
-        <div className="select-mode">{mode === 'cpu' ? 'PLAY NOW · VS CPU' : mode === 'versus' ? 'LOCAL VERSUS' : 'TRAINING'}</div>
+        <div className="select-mode">{mode === 'cpu' ? 'PLAY NOW · VS CPU' : mode === 'versus' ? 'LOCAL VERSUS' : mode === 'arcade' ? 'ARCADE · 6 RIVALS + FINAL BOSS' : 'TRAINING'}</div>
       </div>
       <div className="select-sides">
         <SidePanel label="PLAYER 1" def={picks[0] ?? (phase === 'p1' ? hoveredDef ?? null : null)} active={phase === 'p1'} costume={costumes[0]} side="left" />
@@ -239,7 +248,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           </div>
         </div>
       )}
-      {!showDef && hovered && !hovered.def && !hovered.creator && phase !== 'options' && phase !== 'vs' && (
+      {!showDef && hovered && (!hovered.def || hovered.secret) && !hovered.creator && phase !== 'options' && phase !== 'vs' && (
         <div className="select-info">
           <div className="info-name">{hovered.secret ? '???' : hovered.name}</div>
           <div className="info-style">{hovered.secret ? 'Secret final boss' : hovered.archetype}</div>
@@ -248,7 +257,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
               SUPER: <b>{hovered.superName}</b>
             </div>
           )}
-          <div className="info-sig">{hovered.secret ? 'Locked. Coming in a later build.' : 'Coming soon. Not playable until this fighter is fully built.'}</div>
+          <div className="info-sig">{hovered.secret ? 'Not selectable. Face him at the top of the Arcade ladder.' : 'Coming soon. Not playable until this fighter is fully built.'}</div>
         </div>
       )}
       {(phase === 'p2' || phase === 'options') && (
@@ -256,7 +265,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           <button className="change-pick" onClick={() => repick(0)} data-testid="change-p1">
             ◀ CHANGE PLAYER 1
           </button>
-          {phase === 'options' && (
+          {phase === 'options' && mode !== 'arcade' && (
             <button className="change-pick" onClick={() => repick(1)} data-testid="change-p2">
               CHANGE {p2Label} ▶
             </button>
@@ -268,15 +277,15 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           {optRows.includes('difficulty') && (
             <OptRow active={optRows[optRow] === 'difficulty'} label="CPU DIFFICULTY" value={DIFFICULTIES[diff].name} onPrev={() => setDiff((d) => Math.max(exhibitionMin, d - 1))} onNext={() => setDiff((d) => Math.min(DIFFICULTIES.length - 1, d + 1))} />
           )}
-          <OptRow
+          {optRows.includes('arena') && <OptRow
             active={optRows[optRow] === 'arena'}
             label="ARENA"
             value={ARENAS[arena].name + (ARENAS[arena].playable ? '' : ' (COMING SOON)')}
             onPrev={() => setArena((x) => (x + ARENAS.length - 1) % ARENAS.length)}
             onNext={() => setArena((x) => (x + 1) % ARENAS.length)}
-          />
+          />}
           <button className={`fight-btn ${optRows[optRow] === 'fight' ? 'active' : ''}`} onClick={() => ARENAS[arena].playable && start()} data-testid="fight-button">
-            FIGHT
+            {mode === 'arcade' ? 'START ARCADE' : 'FIGHT'}
           </button>
         </div>
       )}

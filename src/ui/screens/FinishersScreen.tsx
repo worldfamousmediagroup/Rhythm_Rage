@@ -1,3 +1,4 @@
+import { ENCORE_ARCADE_WINS } from '../../game-modes/arcade';
 import { useState } from 'react';
 import { app } from '../../engine/gameApp';
 import { useMenuNav } from '../hooks';
@@ -103,7 +104,10 @@ function Collection() {
               {PLANNED_SLOTS(r.id).map((p) => (
                 <div key={p.id} className="fn-slot locked">
                   <span className="fn-slot-name">{p.slot === 'encore' ? 'Encore' : 'Ultimate Final Note'}</span>
-                  <span className="fn-slot-state">Locked · not built yet · {p.requirement}</span>
+                  <span className="fn-slot-state">
+                    Locked · not built yet · {p.requirement}
+                    {p.slot === 'encore' && ` (${Math.min(ENCORE_ARCADE_WINS, app.progress.arcade[r.id]?.wins ?? 0)} / ${ENCORE_ARCADE_WINS})`}
+                  </span>
                 </div>
               ))}
             </div>

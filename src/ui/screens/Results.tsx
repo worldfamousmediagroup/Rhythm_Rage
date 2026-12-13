@@ -9,18 +9,32 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
   const s = app.session!;
   const w = s.sim.matchWinner;
   const [i, setI] = useState(0);
-  const items = [
-    { label: 'REMATCH', act: () => app.rematch() },
-    { label: 'CHARACTER SELECT', act: onCharacterSelect },
-    { label: 'MAIN MENU', act: () => app.go('menu') },
-  ];
+  const run = app.arcade;
+  const lastRung = !!run && run.index >= run.stages.length - 1;
+  const items = run
+    ? w === 0
+      ? lastRung
+        ? [{ label: 'FINISH', act: () => app.go('arcade') }]
+        : [
+            { label: 'NEXT FIGHT', act: () => app.arcadeNext() },
+            { label: 'QUIT ARCADE', act: () => app.go('menu') },
+          ]
+      : [
+          { label: 'CONTINUE', act: () => app.arcadeRetry() },
+          { label: 'QUIT ARCADE', act: () => app.go('menu') },
+        ]
+    : [
+        { label: 'REMATCH', act: () => app.rematch() },
+        { label: 'CHARACTER SELECT', act: onCharacterSelect },
+        { label: 'MAIN MENU', act: () => app.go('menu') },
+      ];
   useMenuNav({
     up: () => setI((x) => (x + items.length - 1) % items.length),
     down: () => setI((x) => (x + 1) % items.length),
     confirm: () => items[i].act(),
   });
   const winner = w === null ? null : s.sim.fighters[w];
-  const title = w === null ? 'DRAW GAME' : s.opts.mode === 'cpu' ? (w === 0 ? 'YOU WIN' : 'YOU LOSE') : `PLAYER ${w + 1} WINS`;
+  const title = run && w === 0 && lastRung ? 'ARCADE CLEAR' : w === null ? 'DRAW GAME' : s.opts.mode === 'cpu' ? (w === 0 ? 'YOU WIN' : 'YOU LOSE') : `PLAYER ${w + 1} WINS`;
   const me = s.sim.fighters[0].stats;
   const [lineSeed] = useState(() => (s.opts.seed ?? 0) + s.sim.frame);
   const victoryLine = pickLine(winner?.def.quotes?.victory, lineSeed);
@@ -37,6 +51,7 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
             {title}
           </div>
           {winner && <div className="results-sub">{winner.def.name} · THE CROWN IS YOURS</div>}
+          {run && <div className="results-sub" data-testid="results-arcade">ARCADE · FIGHT {run.index + 1} OF {run.stages.length}{w === 0 ? '' : ' · CONTINUE TO TRY AGAIN'}</div>}
           {winner && s.finale.performed && (
             <div className="results-finale" data-testid="results-final-note">
               {s.finale.script ? `FINAL NOTE · ${s.finale.script.slot === 'stage' ? 'STAGE FINALE · ' : ''}${s.finale.script.name.toUpperCase()}` : 'FINISHED WITH THE FINAL NOTE'}

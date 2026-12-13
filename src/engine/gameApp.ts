@@ -5,15 +5,17 @@ import { DEFAULT_KEYS_P1, DEFAULT_KEYS_P2, sanitizeKeyBindings, sanitizePadBindi
 import { audio, type Sfx } from '../audio/audioEngine';
 import { MatchSession, type MatchOptions } from '../game-modes/matchSession';
 import { loadSettings, saveSettings, type Settings } from '../settings/settings';
-import { applyCreatorUnlock, loadProgress, recordFinisher, recordMatch, saveProgress, type Progress } from '../progression/progression';
+import { applyCreatorUnlock, loadProgress, recordArcadeWin, recordFinisher, recordMatch, saveProgress, type Progress } from '../progression/progression';
+import { arcadeAdvance, arcadeContinue, arcadeResult, buildLadder, newRun, type ArcadeRun } from '../game-modes/arcade';
+import { ARENAS, RANDOM_ARENA } from '../data/arenas';
 import { CREATOR_PACK, creatorUnlocked, isCreator } from '../data/fighters/creator';
 import { applyLegendTuning, loadLegendTuning } from '../dev/legendTuning';
-import { PLAYABLE } from '../data/fighters';
+import { EXECUTIVE_BOSS, PLAYABLE, SELECTABLE } from '../data/fighters';
 import { loadPersonalPack } from '../personal/personalPack';
 import type { FighterDef } from '../combat/types';
 import { RAGE_HEALTH_THRESHOLD } from '../combat/constants';
 
-export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits' | 'balance' | 'owner' | 'finishers';
+export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits' | 'balance' | 'owner' | 'finishers' | 'arcade';
 
 type Listener = () => void;
 
@@ -175,6 +177,15 @@ export class GameApp {
 
   go(screen: Screen): void {
     this.screen = screen;
+    // leaving for anything but a fight or the ladder ends the Arcade run
+    if (screen !== 'battle' && screen !== 'arcade') {
+      this.arcade = null;
+      this.arcadeFighter = null;
+    }
+    if (screen === 'arcade') {
+      this.endSession();
+      audio.setMood('select');
+    }
     if (screen === 'menu' || screen === 'title' || screen === 'fighters' || screen === 'settings' || screen === 'credits' || screen === 'balance' || screen === 'owner' || screen === 'finishers') {
       this.endSession();
       audio.setMood('menu');
@@ -359,6 +370,10 @@ export class GameApp {
       unlock = u.event;
     }
     if (s.finale.performed && s.finale.human && s.finale.script) progress = recordFinisher(progress, s.finale.script.id);
+    if (this.arcade?.state === 'fighting') {
+      this.arcade = arcadeResult(this.arcade, w === 0);
+      if (w === 0) progress = recordArcadeWin(progress, this.arcade.fighter, this.arcade.state === 'cleared');
+    }
     this.progress = progress;
     saveProgress(progress);
     this.lastResult = { earned, winner: w, unlock };
@@ -392,6 +407,48 @@ export class GameApp {
     this.session?.resume();
     this.input.clear();
     this.emit();
+  }
+
+  /** The Arcade run in progress (null outside Arcade mode). */
+  arcade: ArcadeRun | null = null;
+  arcadeFighter: FighterDef | null = null;
+
+  /** Start an Arcade run with this fighter: six rivals that get harder, then the boss. */
+  startArcade(fighter: FighterDef, costume: number, difficulty: number): void {
+    const pool = SELECTABLE.map((d) => d.id);
+    const arenas = ARENAS.filter((a) => a.playable && a.id !== RANDOM_ARENA).map((a) => a.id);
+    this.arcadeFighter = fighter;
+    this.arcade = newRun(fighter.id, costume, difficulty, buildLadder(fighter.id, pool, arenas, difficulty, Math.random, !!EXECUTIVE_BOSS));
+    this.go('arcade');
+  }
+
+  /** Play the current rung of the ladder. */
+  arcadeFight(): void {
+    const run = this.arcade;
+    if (!run || !this.arcadeFighter) return;
+    const stage = run.stages[run.index];
+    const p2 = stage.boss && EXECUTIVE_BOSS ? EXECUTIVE_BOSS : SELECTABLE.find((d) => d.id === stage.opponent) ?? PLAYABLE[0];
+    const fighter = this.arcadeFighter;
+    this.startMatch({
+      mode: 'cpu', p1: fighter, p2, costumes: [run.costume, fighter.id === p2.id ? 1 : 0], difficulty: stage.difficulty,
+      roundsToWin: this.settings.roundsToWin, roundSeconds: this.settings.roundSeconds, seed: Math.floor(Math.random() * 1e9), arena: stage.arena,
+    });
+    this.arcade = { ...run, state: 'fighting' };
+    this.emit();
+  }
+
+  /** After a win: show the ladder with the next rival. */
+  arcadeNext(): void {
+    if (!this.arcade) return;
+    this.arcade = arcadeAdvance(this.arcade);
+    this.go('arcade');
+  }
+
+  /** After a loss: try the same rival again. */
+  arcadeRetry(): void {
+    if (!this.arcade) return;
+    this.arcade = arcadeContinue(this.arcade);
+    this.arcadeFight();
   }
 
   rematch(): void {
