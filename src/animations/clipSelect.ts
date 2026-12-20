@@ -48,7 +48,7 @@ const F = 60; // simulation frames per second
  * Measured peak-extension times (seconds) for clips whose automatic contact detection picked the wrong
  * moment (the builder found the foot's farthest point during the recoil, not the kick). Checked by eye.
  */
-export const CONTACT_FIX: Record<string, number> = { kickFront: 0.48, kickRound: 0.48, kickSpin: 0.6, airKick: 0.53 };
+export const CONTACT_FIX: Record<string, number> = { kickFront: 0.48, kickRound: 0.48, kickSpin: 0.6, airKick: 0.53, elbow: 0.29, crElbow: 0.29 };
 
 export function selectClip(i: AnimInput, clips: Record<string, ClipInfo>, cfg: ClipConfig = {}): ClipChoice {
   const c = i.override && clips[i.override.clip] ? { clip: i.override.clip, t: i.override.t, fade: i.override.fade ?? 0.25 } : chooseClip(i, clips, cfg);
