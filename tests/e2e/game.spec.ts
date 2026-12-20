@@ -66,7 +66,7 @@ test('loads, shows the title and main menu without errors', async ({ page }) => 
 
 test('character select -> match -> keyboard input -> KO -> results -> rematch', async ({ page }) => {
   // Software rendering runs the 3D fighters at a few frames per second, and the K.O. slow-motion plus the
-  // Final Note offer window are counted in frames, so this test needs more time than the default.
+  // Final Judgment offer window are counted in frames, so this test needs more time than the default.
   test.setTimeout(420_000);
   // Match flow only (the realistic bodies are covered by the arena and fighter-change tests).
   const errors = await boot(page, { realisticModels: false });
@@ -219,11 +219,11 @@ test('a picked fighter can be changed before the fight (button, tap and Esc)', a
   expect(errors).toEqual([]);
 });
 
-test('Final Note screen: collection, practice command and cinematic preview with banner', async ({ page }) => {
+test('Final Judgment screen: collection, practice command and cinematic preview with banner', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = await boot(page);
   await press(page, 'Enter');
-  await page.getByTestId('menu-the-final-note').click();
+  await page.getByTestId('menu-final-judgment').click();
   await expect(page.getByTestId('finisher-collection')).toBeVisible();
   await expect(page.getByTestId('fn-completion')).toContainText('%');
   await page.getByTestId('fn-tab-practice').click();

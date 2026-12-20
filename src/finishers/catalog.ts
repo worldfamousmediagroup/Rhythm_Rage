@@ -2,7 +2,7 @@ import { COL, SHOT, W, cmd, finisher, impact } from './kit';
 import type { FinisherScript } from './types';
 
 /**
- * The primary Final Note of every roster fighter (the owner's private legends bring their own).
+ * The primary Final Judgment of every roster fighter (the owner's private legends bring their own).
  * Everything is stylised and non-graphic: the beaten fighter is knocked down, never hurt on screen.
  * Built from the shared animation library plus procedural props, lights and particles.
  */

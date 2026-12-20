@@ -50,7 +50,7 @@ export function FinishersScreen({ onBack }: { onBack: () => void }) {
   return (
     <div className="panel-screen finishers" data-testid="finishers-screen">
       <div className="panel-header">
-        <span className="panel-title">THE FINAL NOTE</span>
+        <span className="panel-title">FINAL JUDGMENT</span>
         <span className="tabs">
           {TABS.map((t, i) => (
             <button key={t} className={`tab ${i === tab ? 'on' : ''}`} onClick={() => setTab(i)} data-testid={`fn-tab-${t.toLowerCase()}`}>
@@ -82,7 +82,7 @@ function Collection() {
   return (
     <div className="fn-collection" data-testid="finisher-collection">
       <div className="fn-summary">
-        <b data-testid="fn-completion">{pct}%</b> complete · {performed} of {totalSlots} finishers performed ({all.length} fighters × Final Note, Encore, Ultimate). Encore and Ultimate Final Notes are not built yet.
+        <b data-testid="fn-completion">{pct}%</b> complete · {performed} of {totalSlots} finishers performed ({all.length} fighters × Final Judgment, Encore, Ultimate). Encore and Ultimate Final Judgments are not built yet.
       </div>
       <div className="fn-grid">
         {all.map(({ r, primary, hidden, playable }) => (
@@ -99,11 +99,11 @@ function Collection() {
                   </span>
                 </div>
               ) : (
-                <div className="fn-slot locked">Final Note hidden until this fighter is unlocked</div>
+                <div className="fn-slot locked">Final Judgment hidden until this fighter is unlocked</div>
               )}
               {PLANNED_SLOTS(r.id).map((p) => (
                 <div key={p.id} className="fn-slot locked">
-                  <span className="fn-slot-name">{p.slot === 'encore' ? 'Encore' : 'Ultimate Final Note'}</span>
+                  <span className="fn-slot-name">{p.slot === 'encore' ? 'Encore' : 'Ultimate Final Judgment'}</span>
                   <span className="fn-slot-state">
                     Locked · not built yet · {p.requirement}
                     {p.slot === 'encore' && ` (${Math.min(ENCORE_ARCADE_WINS, app.progress.arcade[r.id]?.wins ?? 0)} / ${ENCORE_ARCADE_WINS})`}
@@ -156,10 +156,10 @@ function Practice() {
       </div>
       <div className="fn-detail">
         <div className="info-name">{s.name}</div>
-        <div className="info-style">{cur.r.name} · FINAL NOTE</div>
+        <div className="info-style">{cur.r.name} · FINAL JUDGMENT</div>
         <p className="bio">{s.desc}</p>
         <div className="fn-cmd-big" data-testid="fn-practice-command">{commandText(s.command)}</div>
-        <p className="hint">→ means toward your opponent. Enter it after the match-deciding K.O. while DELIVER THE FINAL NOTE! is on screen.</p>
+        <p className="hint">→ means toward your opponent. Enter it after the match-deciding K.O. while DELIVER FINAL JUDGMENT! is on screen.</p>
         <div className="fn-actions">
           <button className="chip on" onClick={() => startPractice(cur.r.id)} data-testid="fn-practice-start">PRACTICE</button>
           <button className="chip" onClick={() => startPractice(cur.r.id, s)} data-testid="fn-preview">PREVIEW CINEMATIC</button>

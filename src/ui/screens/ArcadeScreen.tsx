@@ -74,7 +74,7 @@ export function ArcadeScreen() {
           </p>
         )}
         <p className="hint">
-          {fighter.name} Arcade record: {record.wins} fights won, {record.clears} ladder{record.clears === 1 ? '' : 's'} cleared. Encore Final Note progress: {Math.min(record.wins, ENCORE_ARCADE_WINS)} / {ENCORE_ARCADE_WINS} Arcade wins (the Encore itself is not built yet).
+          {fighter.name} Arcade record: {record.wins} fights won, {record.clears} ladder{record.clears === 1 ? '' : 's'} cleared. Encore Final Judgment progress: {Math.min(record.wins, ENCORE_ARCADE_WINS)} / {ENCORE_ARCADE_WINS} Arcade wins (the Encore itself is not built yet).
           {run.continues > 0 && ` Continues used this run: ${run.continues}.`}
         </p>
         <ul className="menu-list arcade-menu">

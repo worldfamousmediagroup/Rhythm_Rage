@@ -38,7 +38,7 @@ export const TUNING_KEYS: { key: keyof LegendTuning; label: string; min: number;
   { key: 'specialPct', label: 'Special attack strength', min: 70, max: 150, step: 5, unit: '%' },
   { key: 'meterPct', label: 'Energy (meter) generation', min: 50, max: 200, step: 5, unit: '%' },
   { key: 'counterPct', label: 'Counterattack damage', min: 80, max: 200, step: 5, unit: '%' },
-  { key: 'rageSeconds', label: 'Rage Mode duration', min: 4, max: 20, step: 1, unit: 's' },
+  { key: 'rageSeconds', label: 'Overthrow Mode duration', min: 4, max: 20, step: 1, unit: 's' },
   { key: 'healPct', label: 'Health recovery ability', min: 0, max: 30, step: 1, unit: '%' },
 ];
 

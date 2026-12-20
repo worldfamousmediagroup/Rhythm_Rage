@@ -248,10 +248,10 @@ export class BattleRenderer {
   /** Battle rendering with interpolation between the previous and current sim state. */
   private fxKey: [string, string] = ['', ''];
 
-  /** Sounds, vibration and announcer lines the Final Note asked for this frame (drained by the app). */
+  /** Sounds, vibration and announcer lines Final Judgment asked for this frame (drained by the app). */
   finaleCues: { kind: 'sound' | 'rumble' | 'announce'; name?: string; amount?: number }[] = [];
 
-  /** Effects requested by the Final Note director. */
+  /** Effects requested by Final Judgment director. */
   private finaleFx(fn: FinaleFrame): void {
     for (const c of fn.crackle) {
       if (Math.random() < 0.4) this.effects.burst(c.color, c.world.x + (Math.random() - 0.5) * 0.9, c.world.y + (Math.random() - 0.5) * 1.4, c.world.z - 0.2, 10);
@@ -364,12 +364,45 @@ export class BattleRenderer {
         fx.shockwave(hx, [1, 0.78, 0.3], 3);
         this.camera.shake(0.08);
         break;
+      case 'crown-breaker':
+        fx.showCrown(hx, y + 1.9, 0.7);
+        fx.spark('gold', hx, y + 1.2, -0.2, 70);
+        fx.spark('crimson', hx, y + 1.2, -0.2, 50);
+        fx.shockwave(hx, [1, 0.75, 0.25], 2);
+        this.camera.shake(0.06);
+        break;
+      case 'sonic-wave':
+        // a red-and-gold sound blast: three rings rolling out from the fighter
+        fx.shockwave(x + f.facing * 0.4, [1, 0.12, 0.1], 5.5);
+        fx.shockwave(x + f.facing * 0.4, [1, 0.75, 0.25], 4);
+        fx.shockwave(x + f.facing * 0.4, [1, 0.4, 0.2], 2.5);
+        fx.spark('crimson', hx, y + 1.5, -0.2, 70);
+        fx.spark('gold', hx, y + 1.5, -0.2, 70);
+        this.camera.shake(0.12);
+        break;
+      case 'hat-throw':
+        fx.spark('gold', hx, y + 1.6, -0.2, 30);
+        break;
+      case 'hair-bind':
+        fx.spark('gold', hx, y + 1.3, -0.2, 30);
+        fx.spark('crimson', hx, y + 1.3, -0.2, 20);
+        break;
+      case 'royal-collapse':
+        fx.showCrown(x, y + 2.35, 1.8);
+        fx.shockwave(hx, [1, 0.12, 0.1], 6);
+        fx.shockwave(hx, [1, 0.75, 0.25], 4.5);
+        fx.shockwave(hx, [0.4, 0.35, 0.35], 3);
+        fx.spark('debris', hx, y + 0.1, -0.2, 140);
+        fx.spark('gold', hx, y + 1.0, -0.2, 120);
+        fx.spark('crimson', hx, y + 0.4, -0.2, 90);
+        this.camera.shake(0.16);
+        break;
       default:
         break;
     }
   }
 
-  /** Home-stage reaction: the arena answers its owner's Rage Mode (energy colour) and Final Note (gold). */
+  /** Home-stage reaction: the arena answers its owner's Rage Mode (energy colour) and Final Judgment (gold). */
   private homeSurge(sim: Simulation, finale?: FinaleState): ArenaSurge | undefined {
     if (finale?.state === 'playing') {
       const w = sim.fighters[finale.winner];
@@ -422,7 +455,7 @@ export class BattleRenderer {
       else for (const m of rig.meshes) if (!m.isVisible) m.isVisible = true;
       const a: AnimInput = {
         model: rig.def.model, state: f.state,
-        // after a Final Note the beaten fighter stays down instead of replaying the fall
+        // after a Final Judgment the beaten fighter stays down instead of replaying the fall
         stateFrame: f.state === 'ko' && finale?.performed && !playing ? Math.max(f.stateFrame, 240) : f.stateFrame, move: f.move, moveFrame: f.moveFrame,
         crouching: f.crouching, vy: f.vy, time: sim.frame, lowGuard: f.buffer.isHeld(Btn.Down),
         override: act?.override,

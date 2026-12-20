@@ -125,7 +125,7 @@ export class GameApp {
         if (press && s.finale.frame > 30) s.skipFinale();
       }
       r.renderBattle(s.paused ? 0 : dt, s.sim, alpha, s.finale);
-      // sounds, vibration and announcer lines cued by the Final Note timeline
+      // sounds, vibration and announcer lines cued by Final Judgment timeline
       for (const c of r.finaleCues.splice(0)) {
         if (c.kind === 'sound' && c.name) audio.play(c.name as Sfx);
         else if (c.kind === 'announce' && c.name) audio.announce(c.name);
@@ -248,11 +248,38 @@ export class GameApp {
           r().onHit(e.x, e.y, e.super ? 'super' : e.counter ? 'counter' : heavy ? 'heavy' : 'hit', e.damage);
           this.input.vibrate(e.defender as 0 | 1, heavy ? 0.9 : 0.4, heavy ? 180 : 80);
           if (heavy) audio.cheer();
+          const mv = s.sim.fighters[e.attacker].def.moves[e.moveId];
+          if (mv?.shake) r().camera.shake(0.15 * mv.shake);
           break;
         }
         case 'block':
           audio.play(e.perfect ? 'perfect' : 'block', 1, e.x);
+          if (e.perfect) audio.announce('Perfect counter!');
           r().onHit(e.x, e.y, e.perfect ? 'perfect' : 'block', 0);
+          break;
+        case 'revengeBreak':
+          audio.play('guardBreak');
+          audio.announce('Revenge breaker!');
+          r().effects.shockwave(e.x, [1, 0.1, 0.12], 3);
+          r().effects.burst([1, 0.15, 0.15], e.x, e.y, -0.2, 90);
+          r().camera.shake(0.08);
+          break;
+        case 'clash':
+          if (e.phase === 'start') {
+            audio.play('super', 0.8);
+            audio.announce('Power clash!');
+            r().effects.burst([1, 0.75, 0.2], e.x, e.y, -0.2, 120);
+          } else {
+            audio.play('impact', 1.1, e.x);
+            r().effects.burst(e.winner == null ? [0.9, 0.9, 0.95] : [1, 0.75, 0.2], e.x, e.y, -0.2, 160);
+            r().camera.shake(0.1);
+          }
+          break;
+        case 'pull':
+          audio.play('whiff');
+          break;
+        case 'catch':
+          audio.play('meter', 0.6);
           break;
         case 'whiff':
           audio.play('whiff');
@@ -281,17 +308,22 @@ export class GameApp {
         case 'guardBreak':
           audio.play('guardBreak');
           break;
-        case 'special':
+        case 'special': {
+          const vm = s.sim.fighters[e.player].def.moves[e.moveId];
+          if (vm?.voice) audio.fighterLine(vm.voice);
           if (e.moveId === 'finalNoteOffer') {
             audio.play('finaleSting');
-            audio.announce('Deliver the Final Note!');
+            audio.announce('Deliver Final Judgment!');
           } else if (e.moveId === 'finalNote') {
             audio.play('super');
             audio.setMood('victory');
           } else if (e.moveId === 'rage') {
             audio.play('rage');
-            audio.announce('Rage activated!');
+            audio.announce('Overthrow activated!');
             audio.setMood('rage');
+          } else if (e.moveId === s.sim.crownBreaker(s.sim.fighters[e.player]).id) {
+            audio.play('special');
+            audio.announce('Crown breaker!');
           } else if (e.super) {
             audio.play('super');
             const f = s.sim.fighters[e.player];
@@ -300,6 +332,7 @@ export class GameApp {
             audio.play(s.sim.fighters[e.player].def.moves[e.moveId]?.projectile ? 'projectile' : 'special');
           }
           break;
+        }
         case 'ability':
           audio.play('super', 0.7);
           break;
@@ -329,7 +362,7 @@ export class GameApp {
           this.emit();
           break;
         case 'comboEnd':
-          if (e.hits >= 6) audio.announce('Platinum combo!');
+          if (e.hits >= 6) audio.announce('Crown combo!');
           break;
         default:
           break;

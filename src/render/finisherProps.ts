@@ -2,7 +2,7 @@ import { Color3, DynamicTexture, Mesh, MeshBuilder, StandardMaterial, Texture, T
 import type { PropKind, RGB } from '../finishers/types';
 
 /**
- * Procedural props for Final Notes. Everything is built from primitives at the start of a
+ * Procedural props for Final Judgments. Everything is built from primitives at the start of a
  * cinematic (lazy, so nothing loads until a finisher actually plays) and disposed after it.
  */
 export interface BuiltProp {

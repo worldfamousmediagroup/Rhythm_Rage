@@ -54,7 +54,7 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
           {run && <div className="results-sub" data-testid="results-arcade">ARCADE · FIGHT {run.index + 1} OF {run.stages.length}{w === 0 ? '' : ' · CONTINUE TO TRY AGAIN'}</div>}
           {winner && s.finale.performed && (
             <div className="results-finale" data-testid="results-final-note">
-              {s.finale.script ? `FINAL NOTE · ${s.finale.script.slot === 'stage' ? 'STAGE FINALE · ' : ''}${s.finale.script.name.toUpperCase()}` : 'FINISHED WITH THE FINAL NOTE'}
+              {s.finale.script ? `FINAL JUDGMENT · ${s.finale.script.slot === 'stage' ? 'STAGE FINALE · ' : ''}${s.finale.script.name.toUpperCase()}` : 'FINISHED WITH FINAL JUDGMENT'}
             </div>
           )}
           {winner && victoryLine && <div className="results-quote">“{victoryLine}”</div>}
@@ -76,7 +76,7 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
             </div>
             {app.lastResult && (
               <div className="pp">
-                +{app.lastResult.earned} PLATINUM POINTS
+                +{app.lastResult.earned} CROWN POINTS
               </div>
             )}
             {app.lastResult?.unlock && CREATOR_PACK && (

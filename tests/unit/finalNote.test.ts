@@ -38,7 +38,7 @@ function enter(s: MatchSession, held: [InputBits, InputBits], steps: Step[]) {
   }
 }
 
-describe('The Final Note', () => {
+describe('Final Judgment', () => {
   it('is offered after a match-deciding K.O. and the sim holds while the prompt is up', () => {
     const { s } = session();
     koP2(s);
@@ -53,7 +53,7 @@ describe('The Final Note', () => {
     expect(s.sim.phase).toBe('ko');
   });
 
-  it("plays the winner's own Final Note when its command is entered", () => {
+  it("plays the winner's own Final Judgment when its command is entered", () => {
     const { s, held } = session();
     koP2(s);
     toOffer(s);

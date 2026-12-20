@@ -18,7 +18,7 @@ export interface Progress {
   unlocks: Record<string, boolean>;
   /** Creator fighter unlock progress. */
   creator: CreatorProgress;
-  /** Final Notes performed in matches, by finisher id. */
+  /** Final Judgments performed in matches, by finisher id. */
   finishers: Record<string, number>;
   /** Arcade mode, by fighter id: fights won and full ladders cleared. */
   arcade: Record<string, ArcadeProgress>;
@@ -170,7 +170,7 @@ export function importSave(json: string): Progress {
   return normalize(parsed);
 }
 
-/** Counts a Final Note performed in a match (collection progress). */
+/** Counts a Final Judgment performed in a match (collection progress). */
 export function recordFinisher(p: Progress, id: string): Progress {
   return { ...p, finishers: { ...p.finishers, [id]: (p.finishers[id] ?? 0) + 1 } };
 }

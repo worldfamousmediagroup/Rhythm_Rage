@@ -81,5 +81,5 @@ export function arcadeContinue(run: ArcadeRun): ArcadeRun {
   return { ...run, continues: run.continues + 1, state: 'ladder' };
 }
 
-/** Arcade wins needed per fighter before that fighter's Encore Final Note would unlock. */
+/** Arcade wins needed per fighter before that fighter's Encore Final Judgment would unlock. */
 export const ENCORE_ARCADE_WINS = 10;

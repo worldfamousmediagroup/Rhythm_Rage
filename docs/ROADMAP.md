@@ -5,7 +5,7 @@ Done: project foundation, 60 Hz deterministic sim, rendering, input (keyboard + 
 
 ## Milestone 2 (done)
 1. Realistic original fighters: skinned GLB models built from CC0 MakeHuman parts with PBR skin, hair, eyes and outfits; 43 retargeted CC0 Mesh2Motion clips. Swappable pipeline for licensed models later (`docs/CHARACTER_PIPELINE.md`). Stylised fallback kept (Settings > Graphics).
-2. THE FINAL NOTE: optional cinematic finisher after the match-deciding K.O. (Phantom: spotlight and rose; Empress: throne and wall of sound). Skippable, reduced-motion aware, shown on the Results screen.
+2. FINAL JUDGMENT: optional cinematic finisher after the match-deciding K.O. (Phantom: spotlight and rose; Empress: throne and wall of sound). Skippable, reduced-motion aware, shown on the Results screen.
 3. Button remapping for both keyboards and controllers with swap-on-conflict, saved to settings.
 4. The Recording Studio arena (stage 2) with stage preview on character select.
 5. Phantom redesign (no hat, no single glove, "Crescent Kick") and new locked roster names.

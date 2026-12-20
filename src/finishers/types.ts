@@ -1,5 +1,5 @@
 /**
- * THE FINAL NOTE: data model for cinematic finishers.
+ * FINAL JUDGMENT: data model for cinematic finishers.
  *
  * Every finisher is a timeline of cues (frames at 60 per second). The render-side engine
  * (src/render/finisherEngine.ts) plays any script; nothing here touches Babylon, so scripts

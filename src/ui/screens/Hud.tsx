@@ -4,7 +4,7 @@ import { app } from '../../engine/gameApp';
 import { audio } from '../../audio/audioEngine';
 import { useFrame } from '../hooks';
 import { Portrait } from '../Portrait';
-import { GUARD_MAX, METER_LEVEL_NAMES, METER_MAX, METER_PER_LEVEL, RAGE_HEALTH_THRESHOLD, RAGE_COST, SUPER_COST } from '../../combat/constants';
+import { GUARD_MAX, METER_LEVEL_NAMES, METER_MAX, METER_PER_LEVEL, RAGE_HEALTH_THRESHOLD, SUPER_COST } from '../../combat/constants';
 import type { Fighter } from '../../combat/fighter';
 import { Btn } from '../../combat/types';
 import { keyLabel, PAD_LABELS, padFamily } from '../../input/bindings';
@@ -24,7 +24,7 @@ export function Hud() {
   return (
     <div className={`hud ${s.finale.state === 'playing' ? 'cinematic' : ''}`} data-testid="hud">
       {now - audio.trackStartedAt < 6000 && (audio.currentTrack || audio.trackError) && (
-        <div className="now-playing" data-testid="now-playing">{audio.currentTrack ? `♪ ${audio.currentTrack}` : `♪ beat failed to load (${audio.trackError})`}</div>
+        <div className="now-playing" data-testid="now-playing">{audio.currentTrack ? `♪ ${audio.currentTrack}` : `♪ music failed to load (${audio.trackError})`}</div>
       )}
       <div className="hud-top">
         <PlayerBar f={a} side="left" label="P1" />
@@ -37,8 +37,8 @@ export function Hud() {
         <PlayerBar f={b} side="right" label={s.opts.mode === 'cpu' ? 'CPU' : s.opts.mode === 'training' ? 'DUMMY' : 'P2'} />
       </div>
       <div className="hud-bottom">
-        <MeterBar f={a} side="left" />
-        <MeterBar f={b} side="right" />
+        <MeterBar f={a} side="left" canRage={sim.canRage(a)} />
+        <MeterBar f={b} side="right" canRage={sim.canRage(b)} />
       </div>
       <ComboCounter f={b} side="left" />
       <ComboCounter f={a} side="right" />
@@ -50,6 +50,7 @@ export function Hud() {
           </div>
         ))}
       </div>
+      {sim.clash && <ClashMeter presses={sim.clash.presses} frames={sim.clash.frames} />}
       {s.finale.state === 'offer' && s.finale.human && <FinalePrompt />}
       {s.finale.state === 'playing' && s.finale.frame > 30 && <div className="finale-skip">Press any button to skip</div>}
       {s.finale.state === 'playing' && <FinaleText />}
@@ -92,20 +93,19 @@ function PlayerBar({ f, side, label }: { f: Fighter; side: 'left' | 'right'; lab
   );
 }
 
-function MeterBar({ f, side }: { f: Fighter; side: 'left' | 'right' }) {
+function MeterBar({ f, side, canRage }: { f: Fighter; side: 'left' | 'right'; canRage: boolean }) {
   const level = Math.floor(f.meter / METER_PER_LEVEL);
   const partial = (f.meter % METER_PER_LEVEL) / METER_PER_LEVEL;
   const canSuper = f.meter >= SUPER_COST;
-  const canRage = !f.rageUsed && f.rage === 0 && f.meter >= RAGE_COST && f.health / f.maxHealth <= RAGE_HEALTH_THRESHOLD;
   return (
     <div className={`meter ${side}`}>
       <div className="meter-label">
         RHYTHM <b className={`lvl lvl${level}`}>{METER_LEVEL_NAMES[level]}</b>
         {canSuper && <span className="ready">SUPER READY</span>}
-        {canRage && <span className="ready rage">RAGE READY</span>}
+        {canRage && <span className="ready rage">OVERTHROW READY</span>}
         {f.rage > 0 && (
           <span className="ready rage pulse">
-            {f.def.rageMode?.displayRating ? `RAGE · ${f.def.rageMode.displayRating} OVR` : 'RAGE MODE'}
+            {f.def.rageMode?.displayRating ? `OVERTHROW · ${f.def.rageMode.displayRating} OVR` : 'OVERTHROW MODE'}
           </span>
         )}
         {f.buff > 0 && <span className="ready buff">POWERED UP</span>}
@@ -223,7 +223,7 @@ function superLabel(player: number): string {
   return combo.map((b) => labels[b] ?? `B${b}`).join(' + ');
 }
 
-/** DELIVER THE FINAL NOTE!: countdown, the winner's command (with progress) and the Stage Finale when the arena has one. */
+/** DELIVER FINAL JUDGMENT!: countdown, the winner's command (with progress) and the Stage Finale when the arena has one. */
 function FinalePrompt() {
   const s = app.session!;
   const fin = s.finale;
@@ -232,7 +232,7 @@ function FinalePrompt() {
   const who = s.opts.mode === 'versus' ? `P${fin.winner + 1} · ` : '';
   return (
     <div className="finale-prompt" data-testid="final-note-prompt">
-      <div className="fp-title">DELIVER THE FINAL NOTE!</div>
+      <div className="fp-title">DELIVER FINAL JUDGMENT!</div>
       {left !== null && <div className="fp-timer" data-testid="final-note-timer">{left}</div>}
       {fin.script && (
         <div className="fp-cmd" data-testid="final-note-command">
@@ -271,7 +271,7 @@ function InputHistory() {
   );
 }
 
-/** Subtitles during the cinematic, then FINAL NOTE with the winner's name and the finisher's title. */
+/** Subtitles during the cinematic, then FINAL JUDGMENT with the winner's name and the finisher's title. */
 function FinaleText() {
   const s = app.session!;
   const fin = s.finale;
@@ -293,11 +293,30 @@ function FinaleText() {
       )}
       {fin.frame >= fin.length - 70 && (
         <div className="finale-win" data-testid="final-note-banner">
-          <div className="fw-0">FINAL NOTE</div>
+          <div className="fw-0">FINAL JUDGMENT</div>
           <div className="fw-1">{def.name}</div>
           <div className="fw-2">{script.slot === 'stage' ? `STAGE FINALE · ${script.name.toUpperCase()}` : script.name.toUpperCase()}</div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** POWER CLASH: both sides mash an attack button; the bar shows who is winning and the time left. */
+function ClashMeter({ presses, frames }: { presses: [number, number]; frames: number }) {
+  const [p, q] = presses;
+  const share = p + q === 0 ? 0.5 : p / (p + q);
+  return (
+    <div className="clash-meter" data-testid="clash-meter">
+      <div className="clash-title">POWER CLASH · MASH ATTACK</div>
+      <div className="clash-bar">
+        <div className="clash-fill" style={{ width: `${Math.round(share * 100)}%` }} />
+      </div>
+      <div className="clash-counts">
+        <b data-testid="clash-p1">{p}</b>
+        <span>{Math.ceil(frames / 60)}</span>
+        <b data-testid="clash-p2">{q}</b>
+      </div>
     </div>
   );
 }

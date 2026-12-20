@@ -20,7 +20,7 @@ Possible sources: commissioned 3D artist (recommended for original characters); 
 ## Audio
 - Licensed or commissioned original soundtrack stems (for adaptive layering: base, combat, intense, rage, victory).
 - Recorded SFX pack (impacts, whooshes, blocks, footsteps, crowd).
-- Original announcer voice actor recording all lines (Welcome to Overthrown, Round One, Fight!, Perfect Block!, Platinum Combo!, Rage Activated!, Final Note!, Knockout!, Winner!, The Crown Is Yours!).
+- Original announcer voice actor recording all lines (Welcome to Overthrown, Round One, Fight!, Perfect Block!, Platinum Combo!, Rage Activated!, Final Judgment!, Knockout!, Winner!, The Crown Is Yours!).
 
 ## UI
 - Final portraits and full-body renders for each fighter (can be rendered from the GLB models).

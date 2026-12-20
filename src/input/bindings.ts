@@ -14,7 +14,7 @@ export const ACTIONS: { action: Action; label: string }[] = [
   { action: 'Block', label: 'Block' },
   { action: 'Throw', label: 'Throw' },
   { action: 'Special', label: 'Special Modifier' },
-  { action: 'Super', label: 'Super / Rage' },
+  { action: 'Super', label: 'Super / Overthrow' },
 ];
 
 /** Keyboard bindings use KeyboardEvent.code values so layouts don't matter. */

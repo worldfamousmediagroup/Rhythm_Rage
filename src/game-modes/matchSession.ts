@@ -7,7 +7,7 @@ import { CommandMatcher, primaryFinalNote, stageFinale, type FinisherScript } fr
 
 export type MatchMode = 'cpu' | 'versus' | 'training';
 
-/** THE FINAL NOTE: an optional, non-graphic cinematic finisher after the match-deciding K.O. */
+/** FINAL JUDGMENT: an optional, non-graphic cinematic finisher after the match-deciding K.O. */
 export const FINAL_NOTE_OFFER_FROM = 24; // KO-phase frame when the prompt appears (after the K.O. freeze)
 export const FINAL_NOTE_FRAMES = 300; // default cinematic length (5 s)
 export const DEFAULT_FINAL_NOTE_WINDOW = 10; // seconds
@@ -17,14 +17,14 @@ export interface FinaleState {
   winner: number;
   /** Cinematic frame (0..length) while playing. */
   frame: number;
-  /** Cinematic length in frames (FINAL_NOTE_FRAMES unless the winner's Final Note sets its own). */
+  /** Cinematic length in frames (FINAL_NOTE_FRAMES unless the winner's Final Judgment sets its own). */
   length: number;
   /** Whether the winner is a human player (shows the prompt). */
   human: boolean;
   performed: boolean;
   /** The finisher being offered / played (null when the winner has none). */
   script: FinisherScript | null;
-  /** Primary Final Note or the arena's Stage Finale. */
+  /** Primary Final Judgment or the arena's Stage Finale. */
   kind: 'primary' | 'stage';
   /** Frames since the prompt appeared, and the window length (0 = no limit, practice). */
   offerFrame: number;
@@ -56,7 +56,7 @@ export interface MatchOptions {
   seed?: number;
   /** Stage id (src/arenas). Purely visual: the simulation is identical on every stage. */
   arena?: string;
-  /** Final Note practice: the dummy drops to one hit, the prompt never times out, and the round resets after each try. */
+  /** Final Judgment practice: the dummy drops to one hit, the prompt never times out, and the round resets after each try. */
   practice?: boolean;
 }
 
@@ -85,6 +85,8 @@ export class MatchSession {
   callouts: Callout[] = [];
   private calloutId = 0;
   private koSlowmo = 0;
+  /** Perfect Counter: a short slow-motion beat (render frames). */
+  private counterSlowmo = 0;
   private listeners: ((e: SimEvent) => void)[] = [];
   readInput: (p: 0 | 1) => InputBits = () => 0;
   afterStep: () => void = () => {};
@@ -96,9 +98,9 @@ export class MatchSession {
   private finaleClock = 0;
   private finalePrev: InputBits = Btn.Super; // a Super still held from the K.O. does not count
   private matchers: { primary: CommandMatcher | null; stage: CommandMatcher | null } = { primary: null, stage: null };
-  /** Final Note window in seconds (settings). */
+  /** Final Judgment window in seconds (settings). */
   finalNoteWindow = DEFAULT_FINAL_NOTE_WINDOW;
-  /** Any Super press performs the Final Note (settings: simplified commands). */
+  /** Any Super press performs Final Judgment (settings: simplified commands). */
   simpleFinishers = false;
   /** Finishers performed this session (for progression): ids. */
   performedLog: string[] = [];
@@ -221,7 +223,7 @@ export class MatchSession {
       this.finalePrev = held;
       // A CPU winner performs it sometimes (seeded, so replays match).
       this.finaleCpuWill = !human && ((this.opts.seed ?? 1337) + this.sim.round * 7 + this.sim.frame) % 2 === 0;
-      this.callout('DELIVER THE FINAL NOTE!', 'big', '#C5C8D0');
+      this.callout('FINAL JUDGMENT!', 'big', '#D4AF37');
       for (const l of this.listeners) l({ type: 'special', player: w, moveId: 'finalNoteOffer', super: false });
       return;
     }
@@ -305,6 +307,9 @@ export class MatchSession {
     if (this.koSlowmo > 0) {
       this.loop.timeScale = 0.35;
       this.koSlowmo--;
+    } else if (this.counterSlowmo > 0) {
+      this.loop.timeScale = 0.3;
+      this.counterSlowmo--;
     } else this.loop.timeScale = 1;
     this.elapsedMs = nowMs;
     return this.loop.tick(nowMs);
@@ -368,7 +373,20 @@ export class MatchSession {
       case 'matchEnd':
         break;
       case 'block':
-        if (e.perfect) this.callout('PERFECT BLOCK', side(e.defender), '#7fd6ff');
+        if (e.perfect) {
+          this.callout('PERFECT COUNTER', side(e.defender), '#7fd6ff', 'PUNISH NOW');
+          if (!this.reducedMotion) this.counterSlowmo = 18;
+        }
+        break;
+      case 'revengeBreak':
+        this.callout('REVENGE BREAKER', side(e.player), '#FF3030', 'COMBO BROKEN');
+        break;
+      case 'clash':
+        if (e.phase === 'start') this.callout('POWER CLASH!', 'big', '#D4AF37', 'MASH ATTACK');
+        else this.callout(e.winner == null ? 'CLASH CANCELLED' : `${this.sim.fighters[e.winner].def.name.toUpperCase()} WINS THE CLASH`, 'center', '#D4AF37');
+        break;
+      case 'escape':
+        this.callout('ESCAPED', side(e.player), '#C5C8D0');
         break;
       case 'hit':
         if (e.counter) this.callout('COUNTER', side(e.attacker), '#D4AF37');
@@ -385,15 +403,16 @@ export class MatchSession {
         if (e.moveId === 'rage') {
           const d = this.sim.fighters[e.player].def;
           const named = d.rageMode?.displayRating !== undefined;
-          this.callout(named ? d.rageMode!.name.toUpperCase() : 'RAGE ACTIVATED', named ? 'big' : side(e.player), '#FF3030', named ? `RATINGS ${d.rageMode!.displayRating}` : undefined);
+          this.callout(named ? d.rageMode!.name.toUpperCase() : 'OVERTHROW MODE', named ? 'big' : side(e.player), '#FF3030', named ? `OVERTHROW · ${d.rageMode!.displayRating} OVR` : 'NOTHING LEFT TO LOSE');
           const q = pickLine(d.quotes?.rage, this.sim.frame);
           if (q) this.callout(`“${q}”`, 'quote', '#F5F5F7', d.name);
         }
+        else if (e.moveId === this.sim.crownBreaker(this.sim.fighters[e.player]).id) this.callout(this.sim.crownBreaker(this.sim.fighters[e.player]).name.toUpperCase(), side(e.player), '#FF3030', 'UNBLOCKABLE GUARD BREAK');
         else if (e.super) this.callout(this.sim.fighters[e.player].def.moves[e.moveId]?.name.toUpperCase() ?? 'SUPER', side(e.player), '#D4AF37');
         break;
       case 'ability': {
         if (e.kind === 'bind') {
-          this.callout('BOUND', side(1 - e.player), '#D4AF37', 'NO MOVEMENT');
+          this.callout('IMMOBILIZED', side(1 - e.player), '#D4AF37', 'MASH TO ESCAPE');
           break;
         }
         const m = this.sim.fighters[e.player].def.moves[e.moveId];
@@ -404,7 +423,7 @@ export class MatchSession {
         if (e.level >= 2) this.callout(METER_LEVEL_NAMES[e.level], side(e.player), e.level >= 4 ? '#FF3030' : '#D4AF37');
         break;
       case 'comboEnd':
-        if (e.hits >= 3) this.callout(e.hits >= 6 ? 'PLATINUM COMBO' : `${e.hits} HIT COMBO`, side(1 - e.player), '#F5F5F7', `${e.damage} DMG`);
+        if (e.hits >= 3) this.callout(e.hits >= 6 ? 'CROWN COMBO' : `${e.hits} HIT COMBO`, side(1 - e.player), '#F5F5F7', `${e.damage} DMG`);
         break;
       default:
         break;

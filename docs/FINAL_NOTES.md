@@ -1,11 +1,11 @@
-# Final Notes (finishing moves)
+# Final Judgments (finishing moves)
 
 ## How it works
-- After the K.O. that decides the match, the announcer calls **DELIVER THE FINAL NOTE!** and the winner gets a window to enter their command. The window is 10 seconds by default and can be set to 5, 10, 15 or 20 seconds in Settings.
+- After the K.O. that decides the match, the announcer calls **DELIVER FINAL JUDGMENT!** and the winner gets a window to enter their command. The window is 10 seconds by default and can be set to 5, 10, 15 or 20 seconds in Settings.
 - The match result is already decided: the simulation holds still during the prompt and the cinematic, and nothing in either one changes the score.
 - Commands are character-specific. → means toward the opponent. Settings → *Simplified finisher commands* turns this into a single **Super** press, or **↓ Super** for a Stage Finale.
 - The window counts real seconds, so it is the same length on slow devices.
-- Block declines the Final Note. Any button skips the cinematic.
+- Block declines Final Judgment. Any button skips the cinematic.
 - A CPU winner decides on its own.
 
 ## Code
@@ -26,8 +26,8 @@
 Private legendary fighters keep their scripts in the git-ignored `src/private/finishers/`.
 
 ## Status
-- **Built:** one primary Final Note for each of the 24 roster fighters and The Executive, plus the private legends. There is one Stage Finale, *Studio Feedback*, on The Recording Studio. Practice mode, the collection with completion %, and developer controls are done. The developer controls are owner builds only.
-- **Planned, shown as locked:** Encore and Ultimate Final Notes for every fighter. Arcade wins are counted per fighter (Encore progress); tournament mode does not exist yet.
+- **Built:** one primary Final Judgment for each of the 24 roster fighters and The Executive, plus the private legends. There is one Stage Finale, *Studio Feedback*, on The Recording Studio. Practice mode, the collection with completion %, and developer controls are done. The developer controls are owner builds only.
+- **Planned, shown as locked:** Encore and Ultimate Final Judgments for every fighter. Arcade wins are counted per fighter (Encore progress); tournament mode does not exist yet.
 - **Planned:** Stage Finales for the painted arenas. They need 3D set pieces; the painted backdrops are flat images. See `PLANNED_STAGE_FINALES` in `stage.ts` for each one's requirements.
 - **Planned:** Duet finishers, which need tag-team gameplay.
 

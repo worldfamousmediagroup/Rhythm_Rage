@@ -20,7 +20,7 @@ npm run dev        # http://localhost:5173
 | `npm run dev` | Development server with hot reload |
 | `npm run build` | Type-check and build the production bundle into `dist/` |
 | `npm run preview` | Serve the production build locally |
-| `npm run test` | Unit tests (Vitest): combat engine, AI, persistence, clip selection, Final Note, remapping |
+| `npm run test` | Unit tests (Vitest): combat engine, AI, persistence, clip selection, Final Judgment, remapping |
 | `npm run test:e2e` | Browser tests (Playwright). First run `npx playwright install chromium` |
 
 ## How to play
@@ -48,7 +48,7 @@ Title screen: press any key or button. **Shift + Enter** on the title skips stra
 - **Super**: costs 2 Rhythm Meter levels (GROOVE).
 - **Rhythm Meter** (FLOW, GROOVE, PLATINUM, RAGE) fills from hits, blocks and Perfect Blocks; hits that land **on the beat** (purple pulse under the timer) earn 50% more.
 - **Rage Mode**: at 30% health or less with 1 meter level, press **Block + Super** (once per round): damage up 15%, more meter.
-- **THE FINAL NOTE**: after the K.O. that wins the match, a gold prompt appears for about two seconds. Press **Super** to perform your fighter's finishing cinematic (any button skips it). It never changes the result.
+- **FINAL JUDGMENT**: after the K.O. that wins the match, a gold prompt appears for about two seconds. Press **Super** to perform your fighter's finishing cinematic (any button skips it). It never changes the result.
 - **Remapping**: Settings > Controls. Click a binding and press the new key or controller button; a key already in use swaps places. Bindings are saved; Reset to Defaults restores them.
 - Training: **F1** hitboxes, **F2** cycles the dummy (stand, crouch, block, low block, jump, CPU), **Backspace** resets positions.
 
@@ -62,7 +62,7 @@ src/
   input/        Keyboard + Gamepad API -> input bits. Bindings are data.
   engine/       Fixed-step loop and the GameApp controller that wires everything together.
   game-modes/   MatchSession (sim + loop + controllers), training dummy.
-  render/       Babylon.js scene: interpolated rendering of the sim, debug hitboxes, Final Note director.
+  render/       Babylon.js scene: interpolated rendering of the sim, debug hitboxes, Final Judgment director.
   characters/   Fighter views: realistic skinned GLB models (default) or the stylised procedural fallback, behind one interface.
   animations/   Clip selection from sim state (sampled from frame counters, so it stays in sync with the sim) and the fallback pose library.
   arenas/       The Underground, The Recording Studio (procedural).

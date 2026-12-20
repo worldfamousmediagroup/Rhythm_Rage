@@ -16,7 +16,7 @@ import { Credits } from './screens/Credits';
 import { PLAYABLE } from '../data/fighters';
 import { OWNER_TOOLS } from '../dev/ownerTools';
 
-// Apply any saved developer overrides for Final Notes once at startup.
+// Apply any saved developer overrides for Final Judgments once at startup.
 loadFinisherOverrides();
 
 
@@ -30,8 +30,8 @@ const TIPS = [
   'Overheads (Forward + Heavy Punch) beat a crouching guard.',
   'Throws (U) beat blocking. Press Throw right as you are grabbed to tech.',
   'Special (O) + a punch or kick performs your fighter’s special moves.',
-  'Land hits on the beat of the music for bonus Rhythm Meter.',
-  'Super (P) costs two Rhythm Meter levels. At low health, BLOCK + SUPER triggers Rage Mode.',
+  'Taking damage builds Revenge Meter. BLOCK + THROW while being hit fires a Revenge Breaker.',
+  'Super (P) costs two Revenge Meter levels. Below 20% health, BLOCK + SUPER triggers Overthrow Mode once per match.',
   'Double-tap forward or back to dash.',
 ];
 

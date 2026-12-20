@@ -19,11 +19,11 @@ export interface Settings {
   deadzone: number;
   /** Realistic skinned fighter models (off = lightweight stylised models). */
   realisticModels: boolean;
-  /** Final Note: seconds to enter the command after the match-deciding K.O. */
+  /** Final Judgment: seconds to enter the command after the match-deciding K.O. */
   finalNoteWindow: number;
-  /** Final Note: any Super press performs it (accessibility / casual). */
+  /** Final Judgment: any Super press performs it (accessibility / casual). */
   simpleFinishers: boolean;
-  /** Final Note: particle density 0.2..1. */
+  /** Final Judgment: particle density 0.2..1. */
   finisherParticles: number;
   /** No bright flashes or strobes. */
   reducedFlashing: boolean;

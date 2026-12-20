@@ -17,7 +17,7 @@ export class FightCamera {
   shakeEnabled = true;
   cinematic = true;
   mode: CameraMode = 'menu';
-  /** Cinematic override (Final Note): the camera glides to this framing. */
+  /** Cinematic override (Final Judgment): the camera glides to this framing. */
   override: { pos: Vector3; target: Vector3 } | null = null;
 
   constructor(scene: Scene) {

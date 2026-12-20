@@ -74,7 +74,7 @@ function track(cues: ActorCue[], start: Vec3, face: 'other' | 'away' | 'camera')
 }
 
 /**
- * THE FINAL NOTE engine: plays any FinisherScript. Pure presentation; the simulation is frozen
+ * FINAL JUDGMENT engine: plays any FinisherScript. Pure presentation; the simulation is frozen
  * while it runs and nothing it does can change the result. Lights, props and the spotlight are
  * restored in end(), which also runs when a cinematic is skipped or the match is left.
  */

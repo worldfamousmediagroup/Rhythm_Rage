@@ -1,6 +1,4 @@
 {
- "Deliver the Final Note!": "assets/voice/announcer/deliver-the-final-note.mp3",
- "Rage activated!": "assets/voice/announcer/rage-activated.mp3",
  "Final round": "assets/voice/announcer/final-round.mp3",
  "Fight!": "assets/voice/announcer/fight.mp3",
  "Knockout!": "assets/voice/announcer/knockout.mp3",
@@ -9,7 +7,6 @@
  "Draw game": "assets/voice/announcer/draw-game.mp3",
  "You lose": "assets/voice/announcer/you-lose.mp3",
  "Winner! The crown is yours!": "assets/voice/announcer/winner-the-crown-is-yours.mp3",
- "Platinum combo!": "assets/voice/announcer/platinum-combo.mp3",
  "Round 1": "assets/voice/announcer/round-1.mp3",
  "Round 2": "assets/voice/announcer/round-2.mp3",
  "Round 3": "assets/voice/announcer/round-3.mp3",
@@ -18,5 +15,12 @@
  "Round 6": "assets/voice/announcer/round-6.mp3",
  "Round 7": "assets/voice/announcer/round-7.mp3",
  "Round 8": "assets/voice/announcer/round-8.mp3",
- "Round 9": "assets/voice/announcer/round-9.mp3"
+ "Round 9": "assets/voice/announcer/round-9.mp3",
+ "Deliver Final Judgment!": "assets/voice/announcer/deliver-final-judgment.mp3",
+ "Overthrow activated!": "assets/voice/announcer/overthrow-activated.mp3",
+ "Crown combo!": "assets/voice/announcer/crown-combo.mp3",
+ "Perfect counter!": "assets/voice/announcer/perfect-counter.mp3",
+ "Power clash!": "assets/voice/announcer/power-clash.mp3",
+ "Revenge breaker!": "assets/voice/announcer/revenge-breaker.mp3",
+ "Crown breaker!": "assets/voice/announcer/crown-breaker.mp3"
 }

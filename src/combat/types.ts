@@ -286,7 +286,7 @@ export interface FighterDef {
   finalNote?: {
     name: string;
     desc: string;
-    /** Cinematic style key for the Final Note director (defaults to the model id). */
+    /** Cinematic style key for Final Judgment director (defaults to the model id). */
     style?: string;
     /** Line shown on screen during the cinematic. */
     line?: string;

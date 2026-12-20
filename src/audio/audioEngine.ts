@@ -31,7 +31,7 @@ const isFightMood = (m: MusicMood) => m === 'fight' || m === 'intense' || m === 
 export type Sfx =
   | 'hitLight' | 'hitHeavy' | 'counter' | 'block' | 'perfect' | 'whiff' | 'jump' | 'land' | 'dash' | 'throw' | 'tech'
   | 'ko' | 'super' | 'special' | 'projectile' | 'guardBreak' | 'menuMove' | 'menuConfirm' | 'menuBack' | 'rage' | 'meter' | 'impact'
-  // Final Note cinematic sounds (all synthesised, original)
+  // Final Judgment cinematic sounds (all synthesised, original)
   | 'boom' | 'bass' | 'whoosh' | 'chime' | 'zap' | 'snap' | 'slash' | 'choir' | 'finaleSting';
 
 export type MusicMood = 'off' | 'menu' | 'select' | 'fight' | 'intense' | 'rage' | 'victory';
@@ -442,6 +442,21 @@ export class AudioEngine {
       wet.disconnect();
     };
     this.voiceSrc = src;
+  }
+
+  /** A fighter's own recorded line (e.g. a special move's shout). Plays over the fight on the voice bus; silent if the file is missing. */
+  fighterLine(file: string): void {
+    if (!this.ready || this.volumes.announcer <= 0) return;
+    void this.loadTrack(file, true).then((buf) => {
+      if (!buf || !this.ctx) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const g = this.ctx.createGain();
+      g.gain.value = 1.3;
+      src.connect(g).connect(this.annBus);
+      src.start();
+      src.onended = () => g.disconnect();
+    });
   }
 
   /** Fallback for any line without a recording: the browser's own speech. */

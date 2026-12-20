@@ -106,15 +106,15 @@ export default function OwnerPanel({ onBack }: { onBack: () => void }) {
             ))}
           </div>
           <p className="owner-note">
-            Legendary: full modifiers, Beautiful Scars, recovery and power-up abilities, 12 s Rage Mode. Competitive: standard health, damage,
-            speed and meter, no legendary abilities, standard Rage Mode. Any future ranked or online mode must use Competitive.
+            Legendary: full modifiers, Beautiful Scars, recovery and power-up abilities, 12 s Overthrow Mode. Competitive: standard health, damage,
+            speed and meter, no legendary abilities, standard Overthrow Mode. Any future ranked or online mode must use Competitive.
           </p>
           <h4>ASSETS</h4>
           <div className="owner-assets">
             <div>Costumes: {pack.legendary.costumes.map((c) => c.name).join(' · ')} (all available)</div>
             <div>
               Theme music “{pack.theme?.name ?? '—'}”:{' '}
-              {theme === 'found' ? 'owner file installed, plays in his fights' : theme === 'checking' ? 'checking…' : 'no file supplied yet, his fights use the regular fight beats'}
+              {theme === 'found' ? 'owner file installed, plays in his fights' : theme === 'checking' ? 'checking…' : 'no file supplied yet, his fights use the regular fight music'}
             </div>
             <div>Voice: {pack.card.voiceNote}</div>
           </div>
@@ -136,7 +136,7 @@ export default function OwnerPanel({ onBack }: { onBack: () => void }) {
           })}
           <div className="owner-preview">
             Health {tuned.physics.maxHealth} · Damage ×{tuned.legend?.damageMul.toFixed(2)} · Takes {Math.round((1 - (tuned.legend?.damageReduction ?? 0)) * 100)}% ·
-            Rage {Math.round((tuned.rageMode?.frames ?? 0) / 60)} s
+            Overthrow {Math.round((tuned.rageMode?.frames ?? 0) / 60)} s
           </div>
           <button className="chip" data-testid="owner-reset" onClick={resetTuning}>
             RESET TO DEFAULT SETTINGS

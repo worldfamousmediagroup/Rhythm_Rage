@@ -1,6 +1,6 @@
 import { Btn, type InputBits, type FighterStateName, type HitLevel } from '../combat/types';
 import type { Simulation } from '../combat/simulation';
-import { SUPER_COST } from '../combat/constants';
+import { SUPER_COST, CLASH_TAP_GAP as C_TAP_GAP } from '../combat/constants';
 import { Rng } from './rng';
 
 export interface Difficulty {
@@ -104,6 +104,13 @@ export class CpuController {
     const fwd = me.facing === 1 ? Btn.Right : Btn.Left;
     const back = me.facing === 1 ? Btn.Left : Btn.Right;
     const r = this.rng;
+
+    // Power Clash and immobilize escapes: mash. The tap rate scales with difficulty (Beginner about 3/s, Legend about 7/s).
+    if (sim.clash || (me.escapable && me.stun > 0)) {
+      const gap = Math.max(C_TAP_GAP, Math.round(d.reaction / 3.2));
+      this.plan = [];
+      return sim.frame % gap === 0 && !r.chance(d.errorRate) ? Btn.LP : 0;
+    }
 
     // Being thrown: guess a tech.
     if (me.state === 'thrown') {

@@ -25,7 +25,7 @@ export function setFinisherOverrides(o: Record<string, FinisherOverride>, stageF
 }
 const withOverride = (s: FinisherScript | undefined): FinisherScript | undefined => (s && OVERRIDES[s.id] ? { ...s, ...OVERRIDES[s.id] } : s);
 
-/** The primary Final Note a fighter performs: its own script (private legends carry theirs), else the catalog's. */
+/** The primary Final Judgment a fighter performs: its own script (private legends carry theirs), else the catalog's. */
 export function primaryFinalNote(def: FighterDef): FinisherScript | undefined {
   return withOverride(def.finalNote?.script ?? BY_OWNER.get(ALIAS[def.id] ?? def.id) ?? BY_OWNER.get(ALIAS[def.model] ?? def.model));
 }

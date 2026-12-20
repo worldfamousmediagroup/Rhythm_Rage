@@ -19,13 +19,13 @@ export function MainMenu({ onSelect }: { onSelect: (m: SelectMode) => void }) {
     { label: 'PLAY NOW', desc: 'Pick a fighter and an opponent and step straight onto the stage against the CPU.', ready: true, action: () => onSelect('cpu') },
     { label: 'ARCADE MODE', desc: 'Pick a fighter and climb a ladder of six rivals that get tougher every fight, then face THE EXECUTIVE.', ready: true, action: () => onSelect('arcade') },
     { label: 'VERSUS MODE', desc: 'Local two-player battles. Two controllers, or share one keyboard (P1: WASD + JKLI, P2: Arrows + Numpad).', ready: true, action: () => onSelect('versus') },
-    { label: 'STORY MODE', desc: 'The fight for the Platinum Crown. Original story, planned for a future phase.', ready: false },
+    { label: 'STORY MODE', desc: 'The Fall of the Throne. Original story, planned for a future phase.', ready: false },
     { label: 'TRAINING MODE', desc: 'Unlimited health and time, hitbox view, frame data, input history and dummy settings.', ready: true, action: () => onSelect('training') },
     { label: 'ONLINE MULTIPLAYER', desc: 'Ranked and casual online play with rollback netcode. Not built yet.', ready: false },
     { label: 'CREATE A FIGHTER', desc: 'Design your own legend. Planned expansion.', ready: false },
-    { label: 'THE FINAL NOTE', desc: 'Finisher collection, every command, cinematic previews and Final Note practice.', ready: true, action: () => app.go('finishers') },
+    { label: 'FINAL JUDGMENT', desc: 'Finisher collection, every command, cinematic previews and Final Judgment practice.', ready: true, action: () => app.go('finishers') },
     { label: 'FIGHTERS', desc: 'Biographies, statistics and full move lists for every playable fighter.', ready: true, action: () => app.go('fighters') },
-    { label: 'THE VAULT', desc: 'Unlockable costumes, concept art and music tracks bought with Platinum Points. Coming soon.', ready: false },
+    { label: 'THE VAULT', desc: 'Unlockable costumes, concept art and music tracks bought with Crown Points. Coming soon.', ready: false },
     { label: 'LEADERBOARDS', desc: 'Global rankings. Requires online services, not built yet.', ready: false },
     { label: 'SETTINGS', desc: 'Graphics, audio, gameplay, controls and controller test.', ready: true, action: () => app.go('settings') },
     { label: 'CREDITS', desc: 'Who made this, and the asset licensing summary.', ready: true, action: () => app.go('credits') },
@@ -75,7 +75,7 @@ export function MainMenu({ onSelect }: { onSelect: (m: SelectMode) => void }) {
         <div className="desc-body">{items[i].desc}</div>
         <div className="profile">
           <div>
-            <b>{p.platinumPoints}</b> PLATINUM POINTS
+            <b>{p.platinumPoints}</b> CROWN POINTS
           </div>
           <div>
             {p.wins}W · {p.losses}L · {p.draws}D · BEST COMBO {p.highestCombo}

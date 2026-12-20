@@ -6,8 +6,8 @@ import { warpedFrames } from '../../src/render/finalNoteDirector';
 
 const CLIPS = 'idle walkF walkB crouch block crouchBlock jumpStart jumpAir land dashF dashB jab cross hook kickFront kickSide kickRound kickSpin crJab crHook crKick airPunch airKick overhead blast powerBurst powerUp throw hitHigh hitMid hitBack knockdown wakeup ko dizzy victory victory2 sing dance intro greet sitEnter sit'.split(' ');
 
-describe('Final Note catalog', () => {
-  it('has a primary Final Note for every roster fighter in the public build', () => {
+describe('Final Judgment catalog', () => {
+  it('has a primary Final Judgment for every roster fighter in the public build', () => {
     for (const r of ROSTER) {
       if (r.creator || r.privateLegend) continue;
       const def = r.def ?? null;

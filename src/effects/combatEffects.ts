@@ -62,7 +62,7 @@ export class CombatEffects {
     make('crimson', new Color4(0.95, 0.05, 0.1, 1), new Color4(1, 0.3, 0.2, 1), [0.08, 0.3], [4, 10], 300);
     make('debris', new Color4(0.35, 0.3, 0.3, 1), new Color4(0.55, 0.45, 0.4, 1), [0.05, 0.14], [3, 7], 200);
     this.systems.get('debris')!.gravity = new Vector3(0, -14, 0);
-    // three recolourable systems for Final Note bursts (round-robin so two colours can fire on one frame)
+    // three recolourable systems for Final Judgment bursts (round-robin so two colours can fire on one frame)
     for (const k of ['tint0', 'tint1', 'tint2'] as const) make(k, new Color4(1, 1, 1, 1), new Color4(1, 1, 1, 1), [0.06, 0.3], [4, 12], 500);
 
     // ground shockwave rings (pooled) and a floating crown
@@ -146,7 +146,7 @@ export class CombatEffects {
   }
 
   private tintNext = 0;
-  /** A burst in any colour (Final Notes). color: linear RGB. */
+  /** A burst in any colour (Final Judgments). color: linear RGB. */
   burst(color: [number, number, number], x: number, y: number, z = -0.2, count = 60): void {
     if (!this.enabled) count = Math.round(count * 0.25);
     if (count <= 0) return;
@@ -158,13 +158,56 @@ export class CombatEffects {
     ps.manualEmitCount = count;
   }
 
+  /** Extra projectile shapes by `ProjectileData.visual` ('hat', 'weave'); anything else is the glowing ring. */
+  private shapedPools = new Map<string, Mesh[]>();
+
+  private makeShaped(visual: string): Mesh {
+    const sc = this.scene;
+    if (visual === 'hat') {
+      // a spinning black brimmed hat with a gold band, thrown edge-first
+      const brim = MeshBuilder.CreateCylinder('hatBrim', { diameter: 0.62, height: 0.025, tessellation: 32 }, sc);
+      const crown = MeshBuilder.CreateCylinder('hatCrown', { diameterTop: 0.3, diameterBottom: 0.34, height: 0.2, tessellation: 24 }, sc);
+      crown.position.y = 0.11;
+      const band = MeshBuilder.CreateCylinder('hatBand', { diameter: 0.345, height: 0.04, tessellation: 24 }, sc);
+      band.position.y = 0.035;
+      const black = new StandardMaterial('hatMat', sc);
+      black.diffuseColor = new Color3(0.04, 0.04, 0.05);
+      black.specularColor = new Color3(0.3, 0.3, 0.3);
+      black.emissiveColor = new Color3(0.08, 0.02, 0.02);
+      const gold = new StandardMaterial('hatBandMat', sc);
+      gold.emissiveColor = new Color3(1, 0.72, 0.2);
+      gold.disableLighting = true;
+      brim.material = crown.material = black;
+      band.material = gold;
+      const hat = Mesh.MergeMeshes([brim, crown, band], true, true, undefined, false, true)!;
+      hat.rotation.x = Math.PI / 2.4;
+      return hat;
+    }
+    // 'weave': a long braided hair strand with a gold cuff, flying straight
+    const strand = MeshBuilder.CreateCylinder('weave', { diameterTop: 0.08, diameterBottom: 0.2, height: 1.1, tessellation: 12 }, sc);
+    const cuff = MeshBuilder.CreateTorus('weaveCuff', { diameter: 0.14, thickness: 0.04, tessellation: 16 }, sc);
+    cuff.position.y = -0.45;
+    const hair = new StandardMaterial('weaveMat', sc);
+    hair.diffuseColor = new Color3(0.12, 0.06, 0.04);
+    hair.emissiveColor = new Color3(0.55, 0.16, 0.26);
+    const gold = new StandardMaterial('weaveCuffMat', sc);
+    gold.emissiveColor = new Color3(1, 0.72, 0.2);
+    gold.disableLighting = true;
+    strand.material = hair;
+    cuff.material = gold;
+    const w = Mesh.MergeMeshes([strand, cuff], true, true, undefined, false, true)!;
+    w.rotation.z = Math.PI / 2;
+    return w;
+  }
+
   /** Sync projectile visuals with the sim. */
-  projectiles(list: { owner?: number; x: number; y: number; vx: number; data: { box: { y: number; h: number } } }[], t: number, goldOwner?: (owner: number) => boolean): void {
+  projectiles(list: { owner?: number; x: number; y: number; vx: number; data: { box: { y: number; h: number }; visual?: string } }[], t: number, goldOwner?: (owner: number) => boolean): void {
     if (!this.goldProjMat) {
       this.goldProjMat = this.projMat.clone('projGold');
       this.goldProjMat.emissiveColor = new Color3(1, 0.72, 0.2);
     }
-    while (this.projPool.length < list.length) {
+    const rings = list.filter((p) => p.data.visual !== 'hat' && p.data.visual !== 'weave');
+    while (this.projPool.length < rings.length) {
       const ring = MeshBuilder.CreateTorus('proj', { diameter: 0.6, thickness: 0.09, tessellation: 24 }, this.scene);
       ring.material = this.projMat;
       ring.rotation.y = Math.PI / 2;
@@ -172,7 +215,7 @@ export class CombatEffects {
       this.projPool.push(ring);
     }
     this.projPool.forEach((m, i) => {
-      const p = list[i];
+      const p = rings[i];
       m.isVisible = !!p;
       if (!p) return;
       m.material = goldOwner && p.owner !== undefined && goldOwner(p.owner) ? this.goldProjMat! : this.projMat;
@@ -180,6 +223,24 @@ export class CombatEffects {
       const s = 1 + Math.sin(t * 30 + i) * 0.15;
       m.scaling.set(s, s, s);
     });
+    for (const visual of ['hat', 'weave']) {
+      const mine = list.filter((p) => p.data.visual === visual);
+      let pool = this.shapedPools.get(visual);
+      if (!pool) this.shapedPools.set(visual, (pool = []));
+      while (pool.length < mine.length) {
+        const m = this.makeShaped(visual);
+        m.isPickable = false;
+        pool.push(m);
+      }
+      pool.forEach((m, i) => {
+        const p = mine[i];
+        m.isVisible = !!p;
+        if (!p) return;
+        m.position.set(p.x, p.y + p.data.box.y + p.data.box.h / 2, 0);
+        if (visual === 'hat') m.rotation.y = t * 22; // spins like a thrown hat
+        else m.rotation.x = Math.sin(t * 40 + i) * 0.25; // the strand whips
+      });
+    }
   }
 
   /** Expanding ground ring (Ground Breaker, super slams). color: linear RGB. */
@@ -252,6 +313,7 @@ export class CombatEffects {
     this.systems.forEach((s) => s.dispose());
     this.auras.forEach((a) => a.dispose());
     this.projPool.forEach((m) => m.dispose());
+    this.shapedPools.forEach((pool) => pool.forEach((m) => m.dispose()));
     this.projMat.dispose();
     this.waves.forEach((w) => w.mesh.dispose());
     this.crown.dispose();

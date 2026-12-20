@@ -459,3 +459,10 @@ img.vs-art { object-fit: contain; object-position: 50% 100%; background: transpa
 .arcade-menu { max-width: 360px; margin-top: 10px; }
 .arcade-ending { text-align: center; margin: 4px 0 8px; }
 .arcade-ending-title { font-family: var(--display); font-size: 40px; letter-spacing: 6px; color: var(--gold, #f5c451); }
+
+/* POWER CLASH meter */
+.clash-meter { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); width: min(520px, 70vw); text-align: center; pointer-events: none; }
+.clash-title { font-weight: 900; letter-spacing: 0.2em; color: #D4AF37; text-shadow: 0 0 12px rgba(212, 175, 55, 0.6); margin-bottom: 6px; }
+.clash-bar { height: 16px; background: #5a0d12; border: 2px solid #D4AF37; border-radius: 3px; overflow: hidden; }
+.clash-fill { height: 100%; background: linear-gradient(90deg, #8a6a1c, #D4AF37); transition: width 80ms linear; }
+.clash-counts { display: flex; justify-content: space-between; color: #F5F5F7; font-weight: 800; margin-top: 4px; }

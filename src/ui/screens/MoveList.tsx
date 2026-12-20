@@ -176,13 +176,13 @@ export function MoveList({ def, onBack }: { def: FighterDef; onBack: () => void 
           <div className="ml-extra">
             {def.rageMode && (
               <div>
-                <b>RAGE MODE · {def.rageMode.name.toUpperCase()}</b>: <Inputs toks={['Block', 'Super']} dev={dev} /> at {Math.round(RAGE_HEALTH_THRESHOLD * 100)}% health or less with 1 meter
+                <b>OVERTHROW MODE · {def.rageMode.name.toUpperCase()}</b>: <Inputs toks={['Block', 'Super']} dev={dev} /> at {Math.round(RAGE_HEALTH_THRESHOLD * 100)}% health or less with 1 meter
                 level, once per round. {def.rageMode.desc}
               </div>
             )}
             {def.legend?.scars && (
               <div>
-                <b>PASSIVE · BEAUTIFUL SCARS</b>: {Math.round(def.legend.scars.ratio * 100)}% of the damage he takes becomes Rhythm Meter, up to {def.legend.scars.capPerRound / 100} meter level per round.
+                <b>PASSIVE · BEAUTIFUL SCARS</b>: {Math.round(def.legend.scars.ratio * 100)}% of the damage he takes becomes Revenge Meter, up to {def.legend.scars.capPerRound / 100} meter level per round.
               </div>
             )}
             {def.legend && (
@@ -192,10 +192,10 @@ export function MoveList({ def, onBack }: { def: FighterDef; onBack: () => void 
             )}
             {def.finalNote && (
               <div>
-                <b>FINAL NOTE · {def.finalNote.name.toUpperCase()}</b>: press <Inputs toks={['Super']} dev={dev} /> when "FINAL NOTE" flashes after the deciding K.O. {def.finalNote.desc}
+                <b>FINAL JUDGMENT · {def.finalNote.name.toUpperCase()}</b>: press <Inputs toks={['Super']} dev={dev} /> when "FINAL JUDGMENT" flashes after the deciding K.O. {def.finalNote.desc}
               </div>
             )}
-            <div className="hint">Dash: double-tap forward or back. Meter: FLOW → GROOVE → PLATINUM → RAGE. C or ↑/↓ switches keyboard / PlayStation / Xbox buttons.</div>
+            <div className="hint">Dash: double-tap forward or back. Revenge Meter: RISE → DEFY → REVOLT → REIGN. Block + Throw while being hit: Revenge Breaker (2 levels, once per round). HP + HK: Crown Breaker. C or ↑/↓ switches keyboard / PlayStation / Xbox buttons.</div>
           </div>
         )}
         {tab === 'combos' && (
