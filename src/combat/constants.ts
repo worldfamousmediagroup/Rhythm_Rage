@@ -43,24 +43,41 @@ export const GUARD_MAX = 100;
 export const GUARD_REGEN = 0.35;
 export const GUARD_REGEN_DELAY = 60;
 
-/** Rhythm Meter: 4 levels of 100 (FLOW, GROOVE, PLATINUM, RAGE). */
+/** Revenge Meter: 4 levels of 100 (RISE, DEFY, REVOLT, REIGN). Built by attacking and, above all, by taking damage. */
 export const METER_PER_LEVEL = 100;
 export const METER_MAX = 400;
-export const METER_LEVEL_NAMES = ['—', 'FLOW', 'GROOVE', 'PLATINUM', 'RAGE'] as const;
+export const METER_LEVEL_NAMES = ['—', 'RISE', 'DEFY', 'REVOLT', 'REIGN'] as const;
 export const SUPER_COST = 200;
 export const PERFECT_BLOCK_METER = 12;
-export const ON_BEAT_METER_MUL = 1.5;
+/** Revenge energy: meter gained per point of damage taken. */
+export const REVENGE_PER_DAMAGE = 0.15;
+/** Revenge Breaker (defensive spend): Block + Throw while being hit. Breaks free, once per round. */
+export const REVENGE_BREAK_COST = 200;
+export const REVENGE_BREAK_INVULN = 20;
 
-/** Rage Mode: comeback state. */
-export const RAGE_HEALTH_THRESHOLD = 0.3;
-export const RAGE_COST = 100;
+/** Overthrow Mode: comeback state below 20% health. Once per match unless the match config says otherwise. */
+export const RAGE_HEALTH_THRESHOLD = 0.2;
+export const RAGE_COST = 0;
 export const RAGE_FRAMES = 8 * SIM_HZ;
 export const RAGE_DAMAGE_MUL = 1.15;
+export const OVERTHROW_USES_PER_MATCH = 1;
 
-/** Soundtrack tempo shared by the sim beat clock and the audio engine. */
+/** Perfect Counter: a block pressed this close to the hit leaves the defender free almost at once. */
+export const PERFECT_COUNTER_STUN = 2;
+
+/** Power Clash: two projectiles meet and both players press attack buttons. */
+export const CLASH_FRAMES = 90;
+/** Taps closer together than this do not count (a turbo or a key-repeat gives no edge). */
+export const CLASH_TAP_GAP = 4;
+/** Holding any attack button counts one press every this many frames (accessible, slower than tapping). */
+export const CLASH_HOLD_RATE = 6;
+export const CLASH_WIN_DAMAGE_MUL = 1.3;
+
+/** Immobilize (binding effects): each button press while held takes this many frames off. */
+export const ESCAPE_PER_PRESS = 4;
+
+/** Menu groove tempo (audio only; combat no longer has a beat clock). */
 export const BPM = 96;
-export const FRAMES_PER_BEAT = (SIM_HZ * 60) / BPM;
-export const ON_BEAT_WINDOW = 5; // frames either side of the beat
 
 export const SUPER_FREEZE = 36;
 export const ROUND_INTRO_FRAMES = 110;

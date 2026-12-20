@@ -105,6 +105,20 @@ export interface MoveData {
   /** Render hints: energy effect and sound cue keys. */
   /** On a clean hit: the defender cannot walk, dash or jump for this many frames (blocking and attacking still work). */
   bind?: number;
+  /** On a clean hit: the defender is held helpless for this many frames; every button press takes ESCAPE_PER_PRESS off. */
+  immobilize?: number;
+  /** Frames before this move can be used again (signature abilities). */
+  cooldown?: number;
+  /** On a clean hit: the defender is pulled to this distance in front of the attacker (lasso moves). */
+  pull?: number;
+  /** On a clean hit: the attacker goes straight into this move (scripted sequences, e.g. a lasso into a follow-up). */
+  onHit?: string;
+  /** When this move ends: the attacker goes straight into this move. */
+  next?: string;
+  /** Recorded voice line played when the move starts (path relative to BASE_URL; render side only). */
+  voice?: string;
+  /** Screen-shake strength on hit, 0..1 (render side only, respects the camera-shake setting). */
+  shake?: number;
   fx?: string;
   sfx?: string;
 }
@@ -122,6 +136,17 @@ export interface ProjectileData {
   guardDamage: number;
   /** See MoveData.bind. */
   bind?: number;
+  /** See MoveData.immobilize. */
+  immobilize?: number;
+  /** Boomerang: flies this far out, turns around and returns to the thrower's hand. */
+  boomerang?: number;
+  /** Multi-hit projectile: total hits and frames between hits (it keeps flying until its hits are spent). */
+  hits?: number;
+  hitInterval?: number;
+  knockdown?: boolean;
+  launch?: number;
+  /** Render look of the projectile (e.g. 'hat', 'hair'); energy orb by default. */
+  visual?: string;
 }
 
 export interface FighterStats {
@@ -176,6 +201,8 @@ export interface MoveMap {
   /** Block + punch / kick: counter stances. */
   counterP?: string;
   counterK?: string;
+  /** Heavy Punch + Heavy Kick together: Crown Breaker, a slow guard-breaking attack (a shared default when absent). */
+  crownBreaker?: string;
   /** Block + Special (no attack button): self-recovery ability. */
   abilityHeal?: string;
   /** Special + Throw: temporary power-up ability. */
@@ -213,7 +240,7 @@ export interface LegendProfile {
   counterDamageMul: number;
   /** Guard (stamina) regeneration multiplier. */
   guardRegenMul?: number;
-  /** Beautiful Scars: a share of damage taken becomes Rhythm Meter, capped per round. */
+  /** Beautiful Scars: a share of damage taken becomes extra Revenge Meter, capped per round. */
   scars?: { ratio: number; capPerRound: number };
   /** Last-stand passive: extra damage reduction while health is at or below `threshold` (fraction of max). */
   lastStand?: { threshold: number; damageReduction: number; guardRegenMul?: number };
@@ -311,7 +338,7 @@ export type FighterStateName =
   | 'intro';
 
 export type SimEvent =
-  | { type: 'hit'; attacker: number; defender: number; damage: number; counter: boolean; combo: number; level: HitLevel; moveId: string; super: boolean; x: number; y: number; onBeat: boolean; stale?: number }
+  | { type: 'hit'; attacker: number; defender: number; damage: number; counter: boolean; combo: number; level: HitLevel; moveId: string; super: boolean; x: number; y: number; stale?: number }
   | { type: 'block'; attacker: number; defender: number; perfect: boolean; x: number; y: number }
   | { type: 'whiff'; player: number; moveId: string }
   | { type: 'throw'; attacker: number; defender: number }
@@ -333,4 +360,9 @@ export type SimEvent =
   | { type: 'timeout' }
   | { type: 'roundEnd'; winner: number | null; round: number }
   | { type: 'matchEnd'; winner: number | null }
-  | { type: 'comboEnd'; player: number; hits: number; damage: number };
+  | { type: 'comboEnd'; player: number; hits: number; damage: number }
+  | { type: 'revengeBreak'; player: number; x: number; y: number }
+  | { type: 'clash'; phase: 'start' | 'end'; x: number; y: number; winner?: number | null }
+  | { type: 'catch'; player: number }
+  | { type: 'escape'; player: number }
+  | { type: 'pull'; attacker: number; defender: number };

@@ -16,6 +16,7 @@ const SLOT_INPUT: Record<keyof MoveMap, Tok[]> = {
   specialP: ['Special', 'LP'], specialK: ['Special', 'LK'], specialPB: ['back', 'Special', 'LP'], specialKB: ['back', 'Special', 'LK'],
   exP: ['fwd', 'Special', 'LP'], exK: ['fwd', 'Special', 'LK'],
   counterP: ['Block', 'LP'], counterK: ['Block', 'LK'],
+  crownBreaker: ['HP', 'HK'],
   abilityHeal: ['Block', 'Special'], abilityBuff: ['Special', 'Throw'],
   super: ['Super'],
 };

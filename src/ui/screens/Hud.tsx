@@ -36,7 +36,6 @@ export function Hud() {
         </div>
         <PlayerBar f={b} side="right" label={s.opts.mode === 'cpu' ? 'CPU' : s.opts.mode === 'training' ? 'DUMMY' : 'P2'} />
       </div>
-      {app.settings.beatIndicator && <BeatIndicator phase={sim.beatPhase} />}
       <div className="hud-bottom">
         <MeterBar f={a} side="left" />
         <MeterBar f={b} side="right" />
@@ -118,16 +117,6 @@ function MeterBar({ f, side }: { f: Fighter; side: 'left' | 'right' }) {
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function BeatIndicator({ phase }: { phase: number }) {
-  const near = phase < 0.12 || phase > 0.9;
-  return (
-    <div className="beat">
-      <div className={`beat-dot ${near ? 'hit' : ''}`} style={{ transform: `scale(${1 + Math.pow(1 - phase, 6) * 0.6})` }} />
-      <div className="beat-ring" style={{ transform: `scale(${2.4 - phase * 1.4})`, opacity: phase }} />
     </div>
   );
 }

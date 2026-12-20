@@ -372,7 +372,6 @@ export class MatchSession {
         break;
       case 'hit':
         if (e.counter) this.callout('COUNTER', side(e.attacker), '#D4AF37');
-        if (e.onBeat && e.combo >= 2) this.callout('ON BEAT', side(e.attacker), '#c58bff');
         // anti-spam feedback: the same move again and again is losing its power
         if ((e.stale ?? 0) >= 3 && e.combo <= 1) this.callout('TOO PREDICTABLE', side(e.attacker), '#9aa0ad', 'MIX IT UP');
         break;

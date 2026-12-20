@@ -434,8 +434,8 @@ describe('specials, projectile and super', () => {
   });
 });
 
-describe('rhythm meter and rage mode', () => {
-  it('meter grows on hit, and gives a bonus on the beat', () => {
+describe('revenge meter and overthrow mode', () => {
+  it('meter grows on hit', () => {
     const sim = makeSim();
     skipIntro(sim);
     place(sim, 0, 0.9);
@@ -444,7 +444,7 @@ describe('rhythm meter and rage mode', () => {
     expect(a.meter).toBeGreaterThan(0);
   });
 
-  it('meter never exceeds the max (RAGE level)', () => {
+  it('meter never exceeds the max (REIGN level)', () => {
     const sim = makeSim();
     skipIntro(sim);
     const a = sim.fighters[0];
@@ -454,29 +454,19 @@ describe('rhythm meter and rage mode', () => {
     expect(a.meter).toBe(C.METER_MAX);
   });
 
-  it('beat clock flags frames on the beat', () => {
-    const sim = makeSim();
-    let on = 0;
-    for (let i = 0; i < Math.round(C.FRAMES_PER_BEAT * 10); i++) {
-      sim.step([0, 0]);
-      if (sim.isOnBeat()) on++;
-    }
-    expect(on).toBeGreaterThan(10 * (2 * C.ON_BEAT_WINDOW - 1));
-    expect(on).toBeLessThan(10 * (2 * C.ON_BEAT_WINDOW + 3));
-  });
-
-  it('rage mode only activates at low health with meter, once per round', () => {
+  it('overthrow mode only activates below 20% health, once per match', () => {
     const sim = makeSim();
     skipIntro(sim);
     const a = sim.fighters[0];
     a.meter = 200;
+    a.health = Math.floor(a.maxHealth * 0.25);
     tap(sim, Btn.Block | Btn.Super, 0, 2);
     expect(a.rage).toBe(0);
     a.health = Math.floor(a.maxHealth * 0.2);
     run(sim, 5);
     tap(sim, Btn.Block | Btn.Super, 0, 2);
     expect(a.rage).toBeGreaterThan(0);
-    expect(a.meter).toBe(100);
+    expect(a.meter).toBe(200 - C.RAGE_COST);
     a.rage = 0;
     run(sim, 5);
     tap(sim, Btn.Block | Btn.Super, 0, 2);

@@ -439,7 +439,7 @@ export class BattleRenderer {
     this.camera.override = fn ? { pos: fn.camPos, target: fn.camTarget } : null;
     this.camera.update(dt, { x1: pos[0].x, y1: pos[0].y, x2: pos[1].x, y2: pos[1].y, focus, time: this.time });
     this.hype = Math.max(0.15, this.hype - dt * 0.15);
-    this.arena.update(this.time, sim.beatPhase, Math.min(1, this.hype), this.homeSurge(sim, finale));
+    this.arena.update(this.time, (this.time * 1.6) % 1, Math.min(1, this.hype), this.homeSurge(sim, finale));
     this.effects.projectiles(sim.projectiles, this.time, (o) => !!sim.fighters[o]?.def.legend);
     this.effects.tick(dt);
     if (this.showHitboxes) this.drawDebug(sim);

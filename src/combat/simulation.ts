@@ -16,6 +16,8 @@ export interface MatchConfig {
   /** Seconds per round; 0 = unlimited. */
   roundSeconds: number;
   training?: TrainingOptions;
+  /** Overthrow Mode activations allowed per fighter per match (default OVERTHROW_USES_PER_MATCH). */
+  overthrowUses?: number;
 }
 
 export interface Projectile {
@@ -28,7 +30,33 @@ export interface Projectile {
   /** Staleness of the move that threw it (anti-spam). */
   stale?: number;
   alive: boolean;
+  /** Where it was thrown from (boomerangs turn around after data.boomerang units). */
+  startX: number;
+  returning: boolean;
+  hitCount: number;
+  /** Frames since spawn, and the frame of its last hit (multi-hit spacing). */
+  age: number;
+  lastHit: number;
 }
+
+/** A Power Clash in progress: two projectiles locked together while both players press buttons. */
+export interface Clash {
+  a: Projectile;
+  b: Projectile;
+  frames: number;
+  /** Presses counted per player (index = player). */
+  presses: [number, number];
+  lastCount: [number, number];
+  x: number;
+  y: number;
+}
+
+/** The shared Crown Breaker: a slow, clearly telegraphed guard-breaking strike (HP + HK). A fighter may define its own. */
+export const DEFAULT_CROWN_BREAKER: MoveData = {
+  id: 'crownBreaker', name: 'Crown Breaker', kind: 'special', anim: 'overhead', startup: 24, active: 3, recovery: 26,
+  damage: 80, chip: 8, hitstun: 22, blockstun: 16, hitstop: 14, pushback: 0.14, level: 'mid', knockdown: true, advance: 0.06,
+  hitbox: { x: 0.8, y: 0.7, w: 0.9, h: 1.0 }, extendHurt: { x: 0.6, y: 0.6, w: 0.7, h: 1.0 }, meterGain: 10, guardDamage: 100, fx: 'crown-breaker',
+};
 
 /**
  * The deterministic fighting simulation. Advance it with step(inputs) at 60 Hz.
@@ -51,6 +79,8 @@ export class Simulation {
   matchWinner: number | null = null;
   roundHistory: (number | null)[] = [];
   lastKoPerfect = false;
+  /** Power Clash in progress (everything else waits). */
+  clash: Clash | null = null;
 
   constructor(config: MatchConfig) {
     this.config = config;
@@ -68,21 +98,12 @@ export class Simulation {
     return Math.ceil(this.timerFrames / C.SIM_HZ);
   }
 
-  /** 0..1 position within the current beat (0 = on the beat). */
-  get beatPhase(): number {
-    return (this.frame % C.FRAMES_PER_BEAT) / C.FRAMES_PER_BEAT;
-  }
-
-  isOnBeat(): boolean {
-    const p = this.frame % C.FRAMES_PER_BEAT;
-    return Math.min(p, C.FRAMES_PER_BEAT - p) <= C.ON_BEAT_WINDOW;
-  }
-
   private startRound(): void {
     const [a, b] = this.fighters;
     a.resetForRound(-C.START_X, 1);
     b.resetForRound(C.START_X, -1);
     this.projectiles = [];
+    this.clash = null;
     this.timerFrames = this.config.roundSeconds * C.SIM_HZ;
     this.freeze = 0;
     this.roundWinner = null;
@@ -132,6 +153,11 @@ export class Simulation {
     }
 
     if (this.phase === 'matchOver') return this.events;
+
+    if (this.clash) {
+      this.stepClash(inputs);
+      return this.events;
+    }
 
     if (this.freeze > 0) {
       this.freeze--;
@@ -213,14 +239,32 @@ export class Simulation {
       return;
     }
 
-    // Rage Mode activation: Block + Super, low health, once per round.
+    // Immobilized: every fresh press shortens the hold.
+    if (f.state === 'hitstun' && f.escapable) {
+      const any = Btn.LP | Btn.HP | Btn.LK | Btn.HK | Btn.Up | Btn.Down | Btn.Left | Btn.Right | Btn.Throw | Btn.Special;
+      const pressed = buf.held & ~buf.prev & any;
+      if (pressed && f.stun > 1) {
+        f.stun = Math.max(1, f.stun - C.ESCAPE_PER_PRESS);
+        if (f.stun === 1) this.events.push({ type: 'escape', player: f.idx });
+      }
+    }
+
+    // Revenge Breaker: Block + Throw while being hit. Costs two Revenge levels, once per round.
+    if ((f.state === 'hitstun' || f.state === 'airHit' || f.state === 'blockstun') && buf.isHeld(Btn.Block) && buf.buffered(Btn.Throw, fr)) {
+      buf.consume(Btn.Throw);
+      if (!f.revengeUsed && f.meter >= C.REVENGE_BREAK_COST && f.health > 0) return this.revengeBreak(f);
+      return;
+    }
+
+    // Overthrow Mode activation: Block + Super, low health, limited uses per match.
     if (buf.buffered(Btn.Super, fr) && buf.isHeld(Btn.Block)) {
-      // Block + Super is always a Rage attempt; never let it leak into a super.
+      // Block + Super is always an Overthrow attempt; never let it leak into a super.
       buf.consume(Btn.Super);
       if (!this.canRage(f) || f.state === 'attack' || f.inHitOrBlockStun) return;
       f.meter -= C.RAGE_COST;
       f.rage = f.def.rageMode?.frames ?? C.RAGE_FRAMES;
       f.rageUsed = true;
+      f.overthrowUses++;
       this.events.push({ type: 'special', player: f.idx, moveId: 'rage', super: false });
       return;
     }
@@ -264,6 +308,12 @@ export class Simulation {
 
     const sp = this.readSpecial(f);
     if (sp) return this.startMove(f, sp);
+
+    // Crown Breaker: Heavy Punch + Heavy Kick together.
+    if (buf.buffered(Btn.HP, fr) && buf.buffered(Btn.HK, fr)) {
+      buf.consume(Btn.HP); buf.consume(Btn.HK);
+      return this.startMove(f, this.crownBreaker(f));
+    }
 
     if (buf.buffered(Btn.Throw, fr)) {
       buf.consume(Btn.Throw);
@@ -317,8 +367,49 @@ export class Simulation {
     else f.setState('idle');
   }
 
-  private canRage(f: Fighter): boolean {
-    return !f.rageUsed && f.rage === 0 && f.meter >= C.RAGE_COST && f.health / f.maxHealth <= C.RAGE_HEALTH_THRESHOLD;
+  canRage(f: Fighter): boolean {
+    return f.overthrowUses < (this.config.overthrowUses ?? C.OVERTHROW_USES_PER_MATCH) && f.rage === 0 && f.meter >= C.RAGE_COST && f.health / f.maxHealth <= C.RAGE_HEALTH_THRESHOLD;
+  }
+
+  crownBreaker(f: Fighter): MoveData {
+    const id = f.def.moveMap.crownBreaker;
+    return (id && f.def.moves[id]) || f.def.moves.crownBreaker || DEFAULT_CROWN_BREAKER;
+  }
+
+  /** Meter cost of a move right now: Overthrow Mode halves enhanced specials. */
+  private cost(f: Fighter, m: MoveData): number {
+    const c = m.meterCost ?? 0;
+    return f.rage > 0 && m.ex ? Math.floor(c / 2) : c;
+  }
+
+  private onCooldown(f: Fighter, m: MoveData): boolean {
+    return (f.cooldowns[m.id] ?? 0) > 0;
+  }
+
+  private revengeBreak(f: Fighter): void {
+    const o = this.fighters[1 - f.idx];
+    f.meter -= C.REVENGE_BREAK_COST;
+    f.revengeUsed = true;
+    f.move = null;
+    f.stun = 0;
+    f.escapable = false;
+    f.invulnTimer = C.REVENGE_BREAK_INVULN;
+    if (f.y > 0.0001) {
+      f.setState('air');
+      f.vy = Math.max(f.vy, 0.05);
+      f.vx = 0;
+      f.airActionUsed = true;
+    } else f.setState('idle');
+    const away = Math.sign(o.x - f.x) || f.facing;
+    o.move = null;
+    if (!o.airborne) {
+      o.setState('blockstun');
+      o.stun = 16;
+    }
+    o.pushVel = away * 0.3;
+    this.projectiles = this.projectiles.filter((p) => p.owner === f.idx);
+    this.freeze = Math.max(this.freeze, 10);
+    this.events.push({ type: 'revengeBreak', player: f.idx, x: f.x, y: f.y + 1.1 });
   }
 
   /** Legendary abilities: Block + Special = recovery, Special + Throw = power-up. Limited uses, meter costs. */
@@ -357,7 +448,7 @@ export class Simulation {
     const mm = f.def.moveMap;
     if (buf.buffered(Btn.Super, fr) && !buf.isHeld(Btn.Block)) {
       const s = f.def.moves[mm.super];
-      if (f.meter >= (s.meterCost ?? 0)) {
+      if (f.meter >= this.cost(f, s)) {
         buf.consume(Btn.Super);
         return s;
       }
@@ -369,7 +460,7 @@ export class Simulation {
     const pick = (base: string, b?: string, ex?: string): MoveData => {
       if (fwd && ex) {
         const e = f.def.moves[ex];
-        if (f.meter >= (e.meterCost ?? 0)) return e;
+        if (f.meter >= this.cost(f, e)) return e;
       }
       if (back && b) return f.def.moves[b];
       return f.def.moves[base];
@@ -377,12 +468,14 @@ export class Simulation {
     if (buf.buffered(Btn.LP, fr) || buf.buffered(Btn.HP, fr)) {
       const m = pick(mm.specialP, mm.specialPB, mm.exP);
       if (m.projectile && this.projectiles.some((p) => p.owner === f.idx && p.alive)) return null;
+      if (this.onCooldown(f, m) || f.meter < this.cost(f, m)) return null;
       buf.consume(Btn.LP); buf.consume(Btn.HP); buf.consume(Btn.Special);
       return m;
     }
     if (buf.buffered(Btn.LK, fr) || buf.buffered(Btn.HK, fr)) {
       const m = pick(mm.specialK, mm.specialKB, mm.exK);
       if (m.projectile && this.projectiles.some((p) => p.owner === f.idx && p.alive)) return null;
+      if (this.onCooldown(f, m) || f.meter < this.cost(f, m)) return null;
       buf.consume(Btn.LK); buf.consume(Btn.HK); buf.consume(Btn.Special);
       return m;
     }
@@ -405,7 +498,8 @@ export class Simulation {
   }
 
   private startMove(f: Fighter, m: MoveData): void {
-    if (m.meterCost) f.meter -= m.meterCost;
+    if (m.meterCost) f.meter -= this.cost(f, m);
+    if (m.cooldown) f.cooldowns[m.id] = m.cooldown;
     f.move = m;
     f.moveFrame = 0;
     f.moveConnected = false;
@@ -493,9 +587,11 @@ export class Simulation {
           this.events.push({ type: 'ability', player: f.idx, moveId: m.id });
         }
         if (m.projectile && f.moveFrame === m.startup + 1) {
+          const px = f.x + f.facing * 0.8;
           this.projectiles.push({
-            owner: f.idx, x: f.x + f.facing * 0.8, y: f.y, vx: m.projectile.speed * f.facing,
+            owner: f.idx, x: px, y: f.y, vx: m.projectile.speed * f.facing,
             life: m.projectile.life, data: m.projectile, alive: true, stale: f.moveStale,
+            startX: px, returning: false, hitCount: 0, age: 0, lastHit: -99,
           });
         }
         if (m.air) {
@@ -506,7 +602,11 @@ export class Simulation {
             f.move = null;
           }
         } else if (f.moveFrame >= m.startup + m.active + m.recovery) {
-          if (!f.moveConnected && m.kind !== 'throw') this.events.push({ type: 'whiff', player: f.idx, moveId: m.id });
+          if (!f.moveConnected && m.kind !== 'throw' && !m.next) this.events.push({ type: 'whiff', player: f.idx, moveId: m.id });
+          if (m.next && f.def.moves[m.next]) {
+            this.startMove(f, f.def.moves[m.next]);
+            break;
+          }
           f.move = null;
           f.crouching = f.buffer.isHeld(Btn.Down);
           f.setState(f.crouching ? 'crouch' : 'idle');
@@ -519,6 +619,7 @@ export class Simulation {
         f.stun--;
         if (f.stun <= 0) {
           f.stun = 0;
+          f.escapable = false;
           if (f.state === 'blockstun' && f.buffer.isHeld(Btn.Block)) f.setState('block');
           else f.setState(f.crouching ? 'crouch' : 'idle');
         }
@@ -700,7 +801,7 @@ export class Simulation {
       def.juggle = C.JUGGLE_LIMIT; // no juggles after a throw
       def.throwPartner = -1;
       this.freeze = 8;
-      this.events.push({ type: 'hit', attacker: att.idx, defender: def.idx, damage: dmg, counter: false, combo: 1, level: 'mid', moveId: m.id, super: false, x: def.x, y: 1.0, onBeat: false });
+      this.events.push({ type: 'hit', attacker: att.idx, defender: def.idx, damage: dmg, counter: false, combo: 1, level: 'mid', moveId: m.id, super: false, x: def.x, y: 1.0 });
     }
   }
 
@@ -740,32 +841,94 @@ export class Simulation {
     for (const p of this.projectiles) {
       if (!p.alive) continue;
       p.x += p.vx;
+      p.age++;
       p.life--;
+      const range = p.data.boomerang;
+      if (range) {
+        const owner = this.fighters[p.owner];
+        if (!p.returning && Math.abs(p.x - p.startX) >= range) {
+          p.returning = true;
+          p.vx = -p.vx;
+        }
+        // back in the thrower's hand
+        if (p.returning && Math.sign(owner.x - p.x) !== Math.sign(p.vx)) {
+          p.alive = false;
+          this.events.push({ type: 'catch', player: p.owner });
+          continue;
+        }
+        if (Math.abs(p.x) > C.STAGE_HALF_WIDTH + 0.5 && !p.returning) {
+          p.returning = true;
+          p.vx = -p.vx;
+        }
+      }
       if (p.life <= 0 || Math.abs(p.x) > C.STAGE_HALF_WIDTH + 1) p.alive = false;
     }
-    // Projectile vs projectile.
+    // Projectile vs projectile: a Power Clash.
     const live = this.projectiles.filter((p) => p.alive);
     for (let i = 0; i < live.length; i++)
       for (let j = i + 1; j < live.length; j++) {
         const p = live[i], q = live[j];
-        if (p.owner !== q.owner && overlaps(this.projBox(p), this.projBox(q))) p.alive = q.alive = false;
+        if (p.owner !== q.owner && p.alive && q.alive && overlaps(this.projBox(p), this.projBox(q)) && this.phase === 'fight') {
+          const a = p.owner === 0 ? p : q, b = a === p ? q : p;
+          this.clash = { a, b, frames: C.CLASH_FRAMES, presses: [0, 0], lastCount: [-99, -99], x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 + 1 };
+          this.events.push({ type: 'clash', phase: 'start', x: this.clash.x, y: this.clash.y });
+          return;
+        }
       }
     for (const p of live) {
       if (!p.alive) continue;
       const def = this.fighters[1 - p.owner];
       if (def.strikeInvulnerable) continue;
+      const maxHits = p.data.hits ?? 1;
+      if (p.hitCount >= maxHits || p.age - p.lastHit < (p.data.hitInterval ?? 6)) continue;
       if (def.hurtboxes().some((h) => overlaps(this.projBox(p), h))) {
-        p.alive = false;
+        p.hitCount++;
+        p.lastHit = p.age;
+        if (p.hitCount >= maxHits && !p.data.boomerang) p.alive = false;
         const att = this.fighters[p.owner];
+        const last = p.hitCount >= maxHits;
         const asMove: MoveData = {
           id: 'projectile', name: 'Projectile', kind: 'special', anim: '', startup: 0, active: 1, recovery: 0,
           damage: p.data.damage, chip: p.data.chip, hitstun: p.data.hitstun, blockstun: p.data.blockstun, hitstop: p.data.hitstop,
           pushback: p.data.pushback, level: 'mid', hitbox: p.data.box, meterGain: 10, guardDamage: p.data.guardDamage, bind: p.data.bind,
+          immobilize: p.data.immobilize, knockdown: last ? p.data.knockdown : undefined, launch: last ? p.data.launch : undefined,
         };
         this.applyStrike(att, def, asMove, def.state === 'attack' && def.movePhase !== 'recovery', p.x, p.y + p.data.box.y + p.data.box.h / 2, Math.sign(p.vx) as 1 | -1, p.stale ?? 0);
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.alive);
+  }
+
+  /** One frame of a Power Clash: count presses, then the side with more pushes its projectile through. */
+  private stepClash(inputs: [InputBits, InputBits]): void {
+    const c = this.clash!;
+    const ATTACKS = Btn.LP | Btn.HP | Btn.LK | Btn.HK;
+    for (const f of this.fighters) {
+      const i = f.idx;
+      const bits = inputs[i];
+      const tapped = (bits & ATTACKS & ~f.buffer.prev) !== 0;
+      const held = (bits & ATTACKS) !== 0;
+      const since = this.frame - c.lastCount[i];
+      if ((tapped && since >= C.CLASH_TAP_GAP) || (held && !tapped && since >= C.CLASH_HOLD_RATE)) {
+        c.presses[i]++;
+        c.lastCount[i] = this.frame;
+      }
+    }
+    c.frames--;
+    if (c.frames > 0) return;
+    const [pa, pb] = c.presses;
+    const winner = pa === pb ? null : pa > pb ? 0 : 1;
+    this.clash = null;
+    if (winner === null) {
+      c.a.alive = c.b.alive = false;
+    } else {
+      const win = winner === 0 ? c.a : c.b, lose = winner === 0 ? c.b : c.a;
+      lose.alive = false;
+      win.data = { ...win.data, damage: Math.round(win.data.damage * C.CLASH_WIN_DAMAGE_MUL), chip: Math.round(win.data.chip * C.CLASH_WIN_DAMAGE_MUL) };
+      win.x += win.vx * 6; // clear of the collision point
+    }
+    this.projectiles = this.projectiles.filter((p) => p.alive);
+    this.events.push({ type: 'clash', phase: 'end', x: c.x, y: c.y, winner });
   }
 
   projBox(p: Projectile) {
@@ -802,6 +965,8 @@ export class Simulation {
 
   private dealDamage(att: Fighter, def: Fighter, dmg: number): void {
     att.stats.damageDealt += dmg;
+    // Revenge energy: taking damage builds the meter.
+    if (dmg > 0) this.gainMeter(def, dmg * C.REVENGE_PER_DAMAGE);
     const scars = def.def.legend?.scars;
     if (scars && dmg > 0) {
       const gain = Math.min(dmg * scars.ratio, scars.capPerRound - def.scarsGained);
@@ -822,13 +987,13 @@ export class Simulation {
     // anti-spam: a move repeated over and over does less and builds less meter
     const stale = m.kind === 'super' ? 0 : staleOverride ?? att.moveStale;
     const staleMul = Math.max(C.STALE_MIN, 1 - C.STALE_STEP * stale);
-    const onBeat = this.isOnBeat();
     if (this.canBlock(def, m.level)) {
       const perfect = this.frame - def.lastBlockPress <= C.PERFECT_BLOCK_WINDOW;
       def.crouching = def.buffer.isHeld(Btn.Down);
       def.setState('blockstun');
       def.stateFrame = 0;
-      def.stun = Math.max(4, m.blockstun - (perfect ? 4 : 0));
+      // Perfect Counter: free almost at once, with time to answer.
+      def.stun = perfect ? C.PERFECT_COUNTER_STUN : Math.max(4, m.blockstun);
       if (!perfect && m.chip > 0) def.health = Math.max(1, def.health - Math.max(1, Math.round(m.chip * staleMul)));
       def.guard -= (perfect ? m.guardDamage / 2 : m.guardDamage) * staleMul;
       def.guardIdle = 0;
@@ -862,7 +1027,8 @@ export class Simulation {
     const counter = wasAttacking;
     const n = def.comboHits;
     const minScale = m.kind === 'super' ? C.SUPER_SCALE_MIN : C.COMBO_SCALE_MIN;
-    const step = att.def.tuning?.comboScaleStep ?? C.COMBO_SCALE_STEP;
+    // Overthrow Mode improves combo potential: damage scaling falls off half as fast.
+    const step = (att.def.tuning?.comboScaleStep ?? C.COMBO_SCALE_STEP) * (att.rage > 0 ? 0.5 : 1);
     const scale = Math.max(minScale, 1 - step * Math.max(0, n - 1));
     const dmg = Math.max(1, Math.round(m.damage * scale * staleMul * (counter ? C.COUNTER_DAMAGE_MUL * (att.def.legend?.counterDamageMul ?? 1) : 1) * this.damageMul(att, def)));
     this.dealDamage(att, def, dmg);
@@ -893,12 +1059,26 @@ export class Simulation {
       def.bound = Math.max(def.bound, m.bind);
       this.events.push({ type: 'ability', player: att.idx, moveId: m.id, kind: 'bind' });
     }
+    if (m.immobilize && def.state === 'hitstun') {
+      def.stun = Math.max(def.stun, m.immobilize);
+      def.escapable = true;
+      this.events.push({ type: 'ability', player: att.idx, moveId: m.id, kind: 'bind' });
+    }
+    if (m.pull !== undefined && !def.airborne) {
+      def.x = Math.max(-C.STAGE_HALF_WIDTH + 0.4, Math.min(C.STAGE_HALF_WIDTH - 0.4, att.x + att.facing * m.pull));
+      def.pushVel = 0;
+      this.events.push({ type: 'pull', attacker: att.idx, defender: def.idx });
+    }
+    if (m.onHit && att.state === 'attack' && att.move === m && att.def.moves[m.onHit]) {
+      this.startMove(att, att.def.moves[m.onHit]);
+      att.moveConnected = true;
+    }
 
-    const gain = m.meterGain * staleMul * (onBeat ? C.ON_BEAT_METER_MUL : 1) * (att.rage > 0 ? (att.def.rageMode?.meterMul ?? 1.5) : 1) * (att.def.tuning?.meterGainMul ?? 1);
+    const gain = m.meterGain * staleMul * (att.rage > 0 ? (att.def.rageMode?.meterMul ?? 1.5) : 1) * (att.def.tuning?.meterGainMul ?? 1);
     this.gainMeter(att, gain);
     this.gainMeter(def, m.meterGain / 2);
     this.freeze = Math.max(this.freeze, m.hitstop + (counter ? 2 : 0));
-    this.events.push({ type: 'hit', attacker: att.idx, defender: def.idx, damage: dmg, counter, combo: def.comboHits, level: m.level, moveId: m.id, super: m.kind === 'super', x: hx, y: hy, onBeat, stale });
+    this.events.push({ type: 'hit', attacker: att.idx, defender: def.idx, damage: dmg, counter, combo: def.comboHits, level: m.level, moveId: m.id, super: m.kind === 'super', x: hx, y: hy, stale });
   }
 
   private gainMeter(f: Fighter, amt: number): void {
@@ -922,6 +1102,8 @@ export class Simulation {
     if (f.rage > 0) f.rage--;
     if (f.buff > 0) f.buff--;
     if (f.bound > 0) f.bound--;
+    if (f.invulnTimer > 0) f.invulnTimer--;
+    for (const k in f.cooldowns) if (f.cooldowns[k] > 0) f.cooldowns[k]--;
     if (f.state !== 'blockstun' && f.state !== 'block') {
       f.guardIdle++;
       if (f.guardIdle > C.GUARD_REGEN_DELAY) f.guard = Math.min(C.GUARD_MAX, f.guard + C.GUARD_REGEN * (f.def.legend?.guardRegenMul ?? 1));
@@ -973,6 +1155,7 @@ export class Simulation {
     this.phaseFrame = 0;
     this.roundWinner = winner;
     this.projectiles = [];
+    this.clash = null;
   }
 
   private finishRound(): void {

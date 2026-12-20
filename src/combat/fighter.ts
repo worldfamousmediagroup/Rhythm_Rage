@@ -50,6 +50,16 @@ export class Fighter {
   buff = 0;
   /** Frames left of a movement bind (cannot walk, dash or jump). */
   bound = 0;
+  /** Held by an immobilize effect: the current hitstun can be shortened by pressing buttons. */
+  escapable = false;
+  /** Overthrow Mode activations this match (not reset between rounds). */
+  overthrowUses = 0;
+  /** Revenge Breaker used this round. */
+  revengeUsed = false;
+  /** Strike invulnerability frames left (Revenge Breaker). */
+  invulnTimer = 0;
+  /** Cooldowns by move id: frames left. */
+  cooldowns: Record<string, number> = {};
   buffDamageMul = 1;
   buffReduction = 0;
   /** Beautiful Scars meter gained this round. */
@@ -110,6 +120,7 @@ export class Fighter {
   get strikeInvulnerable(): boolean {
     if (this.state === 'knockdown' || this.state === 'getup' || this.state === 'ko' || this.state === 'thrown' || this.state === 'intro' || this.state === 'victory') return true;
     if (this.state === 'airHit' && this.juggle >= JUGGLE_LIMIT) return true;
+    if (this.invulnTimer > 0) return true;
     const m = this.move;
     if (this.state === 'attack' && m?.invuln && this.moveFrame >= m.invuln[0] && this.moveFrame <= m.invuln[1]) return true;
     return false;
@@ -173,6 +184,10 @@ export class Fighter {
     this.rageUsed = false;
     this.buff = 0;
     this.bound = 0;
+    this.escapable = false;
+    this.revengeUsed = false;
+    this.invulnTimer = 0;
+    this.cooldowns = {};
     this.buffDamageMul = 1;
     this.buffReduction = 0;
     this.scarsGained = 0;
