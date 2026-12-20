@@ -8,3 +8,5 @@
 *.psd filter=lfs diff=lfs merge=lfs -text
 # Runtime models served to the browser stay as plain git blobs (small, and they must deploy without LFS).
 public/assets/**/*.glb -filter -diff -merge binary
+# Recorded announcer lines are tiny and must deploy without LFS too.
+public/assets/voice/**/*.mp3 -filter -diff -merge binary

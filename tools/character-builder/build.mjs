@@ -993,6 +993,14 @@ async function main() {
   if (!ONLY || ONLY === 'anims') await buildAnimations(manifest, src);
   const ref = manifest.reference;
   delete manifest.reference;
+  if (ONLY === 'anims') {
+    // clips only: keep every character entry, replace the clip table
+    const file = path.join(ROOT, 'src/data/characterModels.generated.json');
+    const cur = JSON.parse(fs.readFileSync(file, 'utf8'));
+    Object.assign(cur, { clips: manifest.clips, animSkeleton: manifest.animSkeleton, animations: manifest.animations });
+    fs.writeFileSync(file, JSON.stringify(cur, null, 1) + '\n');
+    console.log('\nupdated clips in src/data/characterModels.generated.json');
+  }
   if (!ONLY) {
     fs.writeFileSync(path.join(ROOT, 'src/data/characterModels.generated.json'), JSON.stringify(manifest, null, 1) + '\n');
     console.log('\nwrote src/data/characterModels.generated.json');
@@ -1042,7 +1050,11 @@ async function buildAnimations(manifest, src) {
   for (const spec of CLIPS) {
     const lowerSrc = await getClip(spec.lower ?? spec.src);
     const upperSrc = await getClip(spec.upper ?? spec.src);
-    const drive = spec.drive === 'upper' || (spec.effector?.startsWith('hand') && spec.upper) ? upperSrc : lowerSrc;
+    // `overlay` replaces a few bones (e.g. one kicking leg) with another clip, blended by `scale`
+    // over the base pose; that clip then sets the timing.
+    const overSrc = spec.overlay ? await getClip(spec.overlay.src) : null;
+    const overBones = new Set(spec.overlay?.bones ?? []);
+    const drive = overSrc ?? (spec.drive === 'upper' || (spec.effector?.startsWith('hand') && spec.upper) ? upperSrc : lowerSrc);
     const [t0, t1] = spec.range ?? [0, drive.dur];
     const dur = Math.max(1 / FPS, t1 - t0);
     const frames = Math.max(2, Math.round(dur * FPS) + 1);
@@ -1057,7 +1069,7 @@ async function buildAnimations(manifest, src) {
       for (const n of used) {
         const lower = LOWER.has(n);
         const c = lower ? lowerSrc : upperSrc;
-        const tt = c === drive ? t : (t / Math.max(1e-6, drive.dur)) * c.dur * (spec.loop ? 1 : 1);
+        const tt = c === drive ? t : spec.overlay ? Math.min(t, c.dur) : (t / Math.max(1e-6, drive.dur)) * c.dur * (spec.loop ? 1 : 1);
         const ch = c.ch[n]?.rotation;
         let q = ch ? sampleChannel(ch.times, ch.vals, 4, Math.min(tt, c.dur)) : src[n].localR;
         if (spec.lowerScale && lower && n !== 'pelvis' && c === lowerSrc && spec.lower !== spec.upper) {
@@ -1066,8 +1078,38 @@ async function buildAnimations(manifest, src) {
           const cq = crouch ? sampleChannel(crouch.times, crouch.vals, 4, 0) : src[n].localR;
           q = quat.slerp(cq, q, spec.lowerScale);
         }
+        if (overSrc && overBones.has(n)) {
+          const oc = overSrc.ch[n]?.rotation;
+          const oq = oc ? sampleChannel(oc.times, oc.vals, 4, Math.min(t, overSrc.dur)) : src[n].localR;
+          // envelope: ease in to the overlay's peak, then back out to the base pose by 80% of the clip
+          const pk = spec.overlay.peak ?? dur * 0.4;
+          const sm = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+          const env = t <= pk ? sm(t / pk) : 1 - sm((t - pk - 0.12) / Math.max(0.05, dur * 0.8 - pk - 0.12));
+          q = quat.slerp(quat.norm(q), quat.norm(oq), (spec.overlay.scale ?? 1) * env);
+        }
         local[n] = quat.norm(q);
         rot[n].set(local[n], f * 4);
+      }
+      for (const b of spec.blend ?? []) {
+        // hold some bones part of the way toward another clip's first pose (e.g. keep a forearm folded for an elbow)
+        const bs = await getClip(b.src);
+        for (const n of b.bones) {
+          const bc = bs.ch[n]?.rotation;
+          const bq = bc ? quat.norm(sampleChannel(bc.times, bc.vals, 4, 0)) : src[n].localR;
+          local[n] = quat.norm(quat.slerp(local[n], bq, b.amount));
+          rot[n].set(local[n], f * 4);
+        }
+      }
+      if (spec.lowerBlend) {
+        // pull the hips and legs part of the way back toward a planted stance (frame 0 of lowerBlend.src)
+        const bs = await getClip(spec.lowerBlend.src);
+        for (const n of LOWER) {
+          if (!local[n]) continue;
+          const bc = bs.ch[n]?.rotation;
+          const bq = bc ? quat.norm(sampleChannel(bc.times, bc.vals, 4, 0)) : src[n].localR;
+          local[n] = quat.norm(quat.slerp(local[n], bq, spec.lowerBlend.amount));
+          rot[n].set(local[n], f * 4);
+        }
       }
       // pelvis translation from the lower-body source
       const pc = lowerSrc.ch.pelvis?.translation;
@@ -1076,6 +1118,11 @@ async function buildAnimations(manifest, src) {
         const cpc = upperSrc.ch.pelvis?.translation;
         const cp = cpc ? sampleChannel(cpc.times, cpc.vals, 3, 0) : src.pelvis.localT;
         pt = v3.lerp(cp, pt, spec.lowerScale);
+      }
+      if (spec.lowerBlend) {
+        const bs = await getClip(spec.lowerBlend.src);
+        const bc = bs.ch.pelvis?.translation;
+        pt = v3.lerp(pt, bc ? sampleChannel(bc.times, bc.vals, 3, 0) : src.pelvis.localT, spec.lowerBlend.amount);
       }
       pelT.set(pt, f * 3);
       if (spec.effector) {

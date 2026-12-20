@@ -170,7 +170,7 @@ export const TITAN_SOUL: FighterDef = {
         fHp: 'Choir Slam', jLp: 'Falling Jab', jHp: 'Body Drop', jLk: 'Air Knee', jHk: 'Avalanche' },
       speed: 2, power: 1.25, reach: 1.1, recovery: 2,
       chains: { lp: ['hp'], crLp: ['crLp', 'crLk'], crLk: ['crHk'] },
-      over: { hp: { anim: 'hook', armor: [4, 10] }, hk: { anim: 'kickSide' }, fHp: { startup: 20 } },
+      over: { hp: { anim: 'hook', armor: [4, 10] }, hk: { anim: 'kickSide' }, fHp: { startup: 20 }, jLk: { anim: 'knee' } },
     }),
     ...throws('Titan Toss', 140, 'Grand Finale Suplex', 130),
     ...counter('counterP', 'Iron Wall', ['high', 'mid'], 'Wall Breaker', 120, { followAnim: 'cross', window: 12 }),

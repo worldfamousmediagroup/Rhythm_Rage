@@ -321,10 +321,10 @@
    "effector": "hand_l"
   },
   "crHook": {
-   "duration": 0.4583,
+   "duration": 1.2083,
    "loop": false,
    "hold": false,
-   "contact": 0.2946,
+   "contact": 0.5035,
    "effector": "hand_r"
   },
   "crKick": {
@@ -332,7 +332,35 @@
    "loop": false,
    "hold": false,
    "contact": 0.4333,
-   "effector": "ball_r"
+   "effector": "ball_l"
+  },
+  "crSweep": {
+   "duration": 1.3333,
+   "loop": false,
+   "hold": false,
+   "contact": 0.4333,
+   "effector": "ball_l"
+  },
+  "knee": {
+   "duration": 1.3333,
+   "loop": false,
+   "hold": false,
+   "contact": 0.3333,
+   "effector": "calf_l"
+  },
+  "elbow": {
+   "duration": 0.4583,
+   "loop": false,
+   "hold": false,
+   "contact": 0.3274,
+   "effector": "lowerarm_r"
+  },
+  "crElbow": {
+   "duration": 0.4583,
+   "loop": false,
+   "hold": false,
+   "contact": 0.3601,
+   "effector": "lowerarm_r"
   },
   "airPunch": {
    "duration": 1.2083,
@@ -376,7 +404,7 @@
    "duration": 3.2917,
    "loop": false,
    "hold": false,
-   "contact": 0.7647,
+   "contact": 0.665,
    "effector": "hand_r"
   },
   "hitHigh": {
@@ -465,6 +493,6 @@
  },
  "animations": {
   "url": "assets/animations/fighter-anims.glb",
-  "bytes": 2356900
+  "bytes": 2504704
  }
 }

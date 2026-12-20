@@ -1,6 +1,10 @@
 import { BPM, STAGE_HALF_WIDTH } from '../combat/constants';
 import { IMPACT_VARIANTS, renderImpact, type ImpactKind } from './impactSynth';
 import fightMusic from '../data/fightMusic.json';
+import announcerLines from '../data/announcerLines.json';
+
+/** Pre-recorded announcer lines (text -> file). Made offline with the Kokoro TTS model (Apache-2.0), voice am_michael. */
+const ANNOUNCER_LINES = announcerLines as Record<string, string>;
 
 export interface FightTrack { id: string; title: string; file: string }
 export const FIGHT_TRACKS: readonly FightTrack[] = fightMusic as FightTrack[];
@@ -82,6 +86,7 @@ export class AudioEngine {
   trackError: string | null = null;
   volumes = { master: 0.8, music: 0.6, sfx: 0.9, announcer: 0.9, crowd: 0.6 };
   announcerVoice = true;
+  private voiceSrc: AudioBufferSourceNode | null = null;
 
   get ready(): boolean {
     return !!this.ctx && this.ctx.state === 'running';
@@ -116,6 +121,7 @@ export class AudioEngine {
       this.reverbSend.gain.value = 0.25;
       this.reverbSend.connect(this.reverb).connect(this.master);
       this.renderImpactsInBackground();
+      this.preloadAnnouncer();
       this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -401,18 +407,60 @@ export class AudioEngine {
     // Stinger
     this.tone(t, 65, 0.6, this.annBus, { endFreq: 40, gain: 0.7 });
     this.noise(t, 0.5, this.reverbSend, { freq: 500, gain: 0.25 });
-    if (this.announcerVoice && 'speechSynthesis' in window && this.volumes.announcer > 0) {
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.pitch = 0.4;
-        u.rate = 0.92;
-        u.volume = Math.min(1, this.volumes.announcer * this.volumes.master * 1.2);
-        window.speechSynthesis.speak(u);
-      } catch {
-        /* speech not available */
-      }
+    if (!this.announcerVoice || this.volumes.announcer <= 0) return;
+    const file = ANNOUNCER_LINES[text];
+    if (file) {
+      void this.loadTrack(file, true).then((buf) => {
+        if (buf) this.playVoice(buf);
+        else this.speak(text);
+      });
+      return;
     }
+    this.speak(text);
+  }
+
+  /** Recorded line: one at a time, dry on the announcer bus plus a touch of arena reverb. */
+  private playVoice(buf: AudioBuffer): void {
+    const ctx = this.ctx!;
+    try {
+      this.voiceSrc?.stop();
+    } catch {
+      /* already stopped */
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = 1.15;
+    src.connect(g);
+    g.connect(this.annBus);
+    const wet = ctx.createGain();
+    wet.gain.value = 0.35;
+    g.connect(wet).connect(this.reverbSend);
+    src.start(ctx.currentTime + 0.05);
+    src.onended = () => {
+      g.disconnect();
+      wet.disconnect();
+    };
+    this.voiceSrc = src;
+  }
+
+  /** Fallback for any line without a recording: the browser's own speech. */
+  private speak(text: string): void {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.pitch = 0.4;
+      u.rate = 0.92;
+      u.volume = Math.min(1, this.volumes.announcer * this.volumes.master * 1.2);
+      window.speechSynthesis.speak(u);
+    } catch {
+      /* speech not available */
+    }
+  }
+
+  private preloadAnnouncer(): void {
+    for (const f of new Set(Object.values(ANNOUNCER_LINES))) void this.loadTrack(f, true);
   }
 
   // --------------------------------------------------------------- music
@@ -504,7 +552,7 @@ export class AudioEngine {
     src.onended = () => g.disconnect();
   }
 
-  private loadTrack(file: string): Promise<AudioBuffer | null> {
+  private loadTrack(file: string, voice = false): Promise<AudioBuffer | null> {
     let p = this.trackCache.get(file);
     if (!p) {
       const ctx = this.ctx!;
@@ -513,6 +561,10 @@ export class AudioEngine {
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((ab) => ctx.decodeAudioData(ab))
         .catch((err) => {
+          if (voice) {
+            console.warn('[announcer] could not load', file, err);
+            return null;
+          }
           this.trackError = `${file.split('/').pop()}: ${err instanceof Error ? err.message : 'failed'}`;
           this.trackStartedAt = performance.now();
           console.warn('[music] could not load', file, err);

@@ -29,7 +29,7 @@ export interface ClipChoice {
 /** Default mapping from move animation ids (fighter data) to clip ids. */
 export const DEFAULT_MOVE_CLIPS: Record<string, string> = {
   lp: 'jab', hp: 'cross', lk: 'kickFront', hk: 'kickRound',
-  crLp: 'crJab', crHp: 'crHook', crLk: 'crKick', crHk: 'crKick',
+  crLp: 'crJab', crHp: 'crHook', crLk: 'crKick', crHk: 'crSweep',
   overhead: 'overhead', jLp: 'airPunch', jHp: 'airPunch', jLk: 'airKick', jHk: 'airKick',
   dashStrike: 'cross', spinKick: 'kickSpin', projectile: 'blast', crownBreaker: 'hook', super: 'kickSpin', throw: 'throw',
 };
