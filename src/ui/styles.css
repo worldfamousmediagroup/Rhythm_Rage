@@ -376,7 +376,6 @@ img.vs-art { object-fit: contain; object-position: 50% 100%; background: transpa
 .change-pick:hover { background: var(--crimson); }
 /* select screen: the fighters' full artwork stands where the 3D figures were */
 .stage-art { position: absolute; bottom: 4vh; height: 74vh; max-width: 34vw; object-fit: contain; object-position: 50% 100%; pointer-events: none; z-index: 0;
-  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 46%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 70% 62% at 50% 46%, #000 62%, transparent 100%);
   filter: drop-shadow(0 10px 30px rgba(0,0,0,0.7)); animation: stageIn 0.25s ease-out; }
 .stage-art.left { left: 17vw; }
 .stage-art.right { right: 17vw; transform: scaleX(-1); }

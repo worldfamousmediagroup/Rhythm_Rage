@@ -174,5 +174,5 @@ export function rosterArt(id: string | undefined): { portrait: string; full: str
   if (r.creator && CREATOR_PACK) return { portrait: base + CREATOR_PACK.portrait, full: base + CREATOR_PACK.art };
   const pl = r.privateLegend ? PRIVATE_LEGENDS.find((l) => l.def.id === r.id) : undefined;
   if (pl) return { portrait: base + pl.portrait, full: base + pl.art };
-  return { portrait: `${base}assets/portraits/${r.id}.jpg`, full: `${base}assets/art/${r.id}.jpg` };
+  return { portrait: `${base}assets/portraits/${r.id}.jpg`, full: `${base}assets/art/${r.id}.webp` };
 }
