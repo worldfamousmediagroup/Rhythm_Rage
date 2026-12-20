@@ -232,7 +232,8 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           );
         })}
       </div>
-      {(phase === 'p1' || phase === 'p2') && hovered?.creator && CREATOR_PACK && (
+      {/* the legendary card only explains how to unlock him; once unlocked he gets the same panel as everyone else */}
+      {(phase === 'p1' || phase === 'p2') && hovered?.creator && CREATOR_PACK && !creatorUnlocked && (
         <LegendaryCard
           pack={CREATOR_PACK}
           def={hoveredDef ?? null}
@@ -243,7 +244,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           onCostume={(ci: number) => setCostumes((cs) => (who === 0 ? [ci, cs[1]] : [cs[0], ci]))}
         />
       )}
-      {showDef && !hovered?.creator && (
+      {showDef && !(hovered?.creator && !creatorUnlocked && (phase === 'p1' || phase === 'p2')) && (
         <div className="select-info">
           <div className="info-name">{showDef.name}</div>
           <div className="info-style">{showDef.style}</div>
