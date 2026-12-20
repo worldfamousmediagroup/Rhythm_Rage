@@ -60,7 +60,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
   }, [arena]);
 
   // `k` is the tile to pick (a click or tap passes its own tile, so touch screens without hover pick the right fighter).
-  const pick = (k = cursor) => {
+  const pick = (k = cursor, swapSide?: 0 | 1) => {
     const id = TILES[k];
     const entry = ROSTER.find((r) => r.id === id);
     let def: FighterDef | undefined;
@@ -76,8 +76,14 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
       if (exhibitionOpen) setDiff((x) => Math.max(x, CREATOR_PACK!.unlock.minDifficulty));
     }
     const next: [FighterDef | null, FighterDef | null] = [...picks];
-    next[who] = def;
+    next[swapSide ?? who] = def;
     setPicks(next);
+    if (swapSide !== undefined) {
+      // already at the match options: just swap that side's fighter and stay here
+      audio.play('menuConfirm');
+      setCostumes((cs) => (swapSide === 0 ? [0, cs[1]] : [cs[0], 0]));
+      return;
+    }
     if (phase === 'p1' && mode === 'arcade') {
       // Arcade: the ladder picks the opponents
       setPhase('options');
@@ -208,6 +214,10 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
                 if (phase === 'p1' || phase === 'p2') {
                   setCursor(k);
                   pick(k);
+                } else if (phase === 'options') {
+                  // after picking, clicking another fighter switches your own (Player 1) pick
+                  setCursor(k);
+                  pick(k, 0);
                 }
               }}
               data-testid={`tile-${id}`}
@@ -290,6 +300,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           <button className={`fight-btn ${optRows[optRow] === 'fight' ? 'active' : ''}`} onClick={() => ARENAS[arena].playable && start()} data-testid="fight-button">
             {mode === 'arcade' ? 'START ARCADE' : 'FIGHT'}
           </button>
+          <div className="swap-hint">Click any fighter to switch yours</div>
         </div>
       )}
       {phase === 'vs' && picks[0] && picks[1] && (

@@ -493,3 +493,7 @@ img.vs-art { object-fit: contain; object-position: 50% 100%; background: transpa
 .clash-bar { height: 16px; background: #5a0d12; border: 2px solid #D4AF37; border-radius: 3px; overflow: hidden; }
 .clash-fill { height: 100%; background: linear-gradient(90deg, #8a6a1c, #D4AF37); transition: width 80ms linear; }
 .clash-counts { display: flex; justify-content: space-between; color: #F5F5F7; font-weight: 800; margin-top: 4px; }
+/* with the full roster grid, the match options sit bottom-left so every fighter tile stays clickable */
+.select-grid.compact ~ .select-options { left: 30px; bottom: 92px; transform: none; width: 440px; }
+.select-grid.compact ~ .select-options .opt-label { width: 130px; }
+.select-options .swap-hint { margin-top: 10px; font-size: 11px; letter-spacing: 1px; color: #9fa2ab; text-align: center; }
