@@ -107,6 +107,11 @@ export function LivingArt({ src, picked, className, testId, reducedMotion }: Pro
       return;
     }
     gl.useProgram(prog);
+    const lost = (e: Event) => {
+      e.preventDefault();
+      setFailed(true);
+    };
+    canvas.addEventListener('webglcontextlost', lost);
     // grid of triangles over the art
     const uvs: number[] = [];
     const idx: number[] = [];
@@ -164,6 +169,7 @@ export function LivingArt({ src, picked, className, testId, reducedMotion }: Pro
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      canvas.removeEventListener('webglcontextlost', lost);
       gfx.current = null;
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
@@ -175,14 +181,23 @@ export function LivingArt({ src, picked, className, testId, reducedMotion }: Pro
     let live = true;
     const img = new Image();
     img.decoding = 'async';
+    // same-origin art loads as before; art served from another origin must allow CORS or we fall back to <img>
+    if (new URL(src, location.href).origin !== location.origin) img.crossOrigin = 'anonymous';
     img.onload = () => {
       const g = gfx.current, canvas = ref.current;
       if (!live || !g || !canvas) return;
       // canvas keeps the art's aspect plus the margin; 2x for crisp edges
       canvas.width = Math.round((img.naturalWidth / (1 - PAD[0] * 2)) * 2);
       canvas.height = Math.round((img.naturalHeight / (1 - PAD[1])) * 2);
-      g.gl.bindTexture(g.gl.TEXTURE_2D, g.tex);
-      g.gl.texImage2D(g.gl.TEXTURE_2D, 0, g.gl.RGBA, g.gl.RGBA, g.gl.UNSIGNED_BYTE, img);
+      try {
+        g.gl.bindTexture(g.gl.TEXTURE_2D, g.tex);
+        g.gl.texImage2D(g.gl.TEXTURE_2D, 0, g.gl.RGBA, g.gl.RGBA, g.gl.UNSIGNED_BYTE, img);
+        if (g.gl.getError() !== g.gl.NO_ERROR || g.gl.isContextLost()) throw new Error('texture upload failed');
+      } catch {
+        // e.g. the host serves the art from another origin without CORS: show the plain image instead
+        setFailed(true);
+        return;
+      }
       state.current.loadedAt = performance.now();
       state.current.src = src;
     };
