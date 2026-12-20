@@ -56,7 +56,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             <Toggle label="Cinematic camera (supers, KO)" v={s.cinematicCamera} on={(v) => set({ cinematicCamera: v })} />
             <Toggle label="Reduced motion (no shake, no slow-motion, no zooms)" v={s.reducedMotion} on={(v) => set({ reducedMotion: v })} />
             <Toggle label="Reduced flashing (no strobes or white flashes)" v={s.reducedFlashing} on={(v) => set({ reducedFlashing: v })} />
-            <Row label={`Final Judgment particles ${Math.round(s.finisherParticles * 100)}%`}>
+            <Row label={`Finisher particles ${Math.round(s.finisherParticles * 100)}%`}>
               <input type="range" min={0.2} max={1} step={0.1} value={s.finisherParticles} onChange={(e) => set({ finisherParticles: +e.target.value })} />
             </Row>
             <Toggle label="Cinematic subtitles" v={s.subtitles} on={(v) => set({ subtitles: v })} />
@@ -99,15 +99,15 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
                 </button>
               ))}
             </Row>
-            <Row label="Final Judgment window">
+            <Row label="Do Them Dirty window">
               {[5, 10, 15, 20].map((n) => (
                 <button key={n} className={`chip ${s.finalNoteWindow === n ? 'on' : ''}`} onClick={() => set({ finalNoteWindow: n })}>
                   {n}s
                 </button>
               ))}
             </Row>
-            <Toggle label="Simplified Final Judgment commands (just press Super)" v={s.simpleFinishers} on={(v) => set({ simpleFinishers: v })} />
-            <Toggle label="Always finish: Final Judgment plays on its own if no command is entered" v={s.autoFinishers} on={(v) => set({ autoFinishers: v })} />
+            <Toggle label="Simplified finisher commands (just press Super)" v={s.simpleFinishers} on={(v) => set({ simpleFinishers: v })} />
+            <Toggle label="Always finish: the finisher plays on its own if no command is entered" v={s.autoFinishers} on={(v) => set({ autoFinishers: v })} />
           </div>
         )}
         {TABS[tab] === 'CONTROLS' && (

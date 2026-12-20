@@ -192,7 +192,7 @@ export function MoveList({ def, onBack }: { def: FighterDef; onBack: () => void 
             )}
             {def.finalNote && (
               <div>
-                <b>FINAL JUDGMENT · {def.finalNote.name.toUpperCase()}</b>: press <Inputs toks={['Super']} dev={dev} /> when "NOW DO THEM DIRTY!" flashes after the deciding K.O. {def.finalNote.desc}
+                <b>FINISHER · {def.finalNote.name.toUpperCase()}</b>: press <Inputs toks={['Super']} dev={dev} /> when "NOW DO THEM DIRTY!" flashes after the deciding K.O. {def.finalNote.desc}
               </div>
             )}
             <div className="hint">Dash: double-tap forward or back. Revenge Meter: RISE → DEFY → REVOLT → REIGN. Block + Throw while being hit: Revenge Breaker (2 levels, once per round). HP + HK: Crown Breaker. C or ↑/↓ switches keyboard / PlayStation / Xbox buttons.</div>

@@ -23,7 +23,7 @@ export function MainMenu({ onSelect }: { onSelect: (m: SelectMode) => void }) {
     { label: 'TRAINING MODE', desc: 'Unlimited health and time, hitbox view, frame data, input history and dummy settings.', ready: true, action: () => onSelect('training') },
     { label: 'ONLINE MULTIPLAYER', desc: 'Ranked and casual online play with rollback netcode. Not built yet.', ready: false },
     { label: 'CREATE A FIGHTER', desc: 'Design your own legend. Planned expansion.', ready: false },
-    { label: 'FINAL JUDGMENT', desc: 'Finisher collection, every command, cinematic previews and Final Judgment practice.', ready: true, action: () => app.go('finishers') },
+    { label: 'DO THEM DIRTY', desc: 'Finishing moves: the collection, every command, cinematic previews and practice.', ready: true, action: () => app.go('finishers') },
     { label: 'FIGHTERS', desc: 'Biographies, statistics and full move lists for every playable fighter.', ready: true, action: () => app.go('fighters') },
     { label: 'THE VAULT', desc: 'Unlockable costumes, concept art and music tracks bought with Crown Points. Coming soon.', ready: false },
     { label: 'LEADERBOARDS', desc: 'Global rankings. Requires online services, not built yet.', ready: false },

@@ -558,3 +558,11 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
   .touch-btn.blk { border-radius: 27px; }
   .touch-pause { top: calc(env(safe-area-inset-top) + 64px); }
 }
+/* Short landscape screens (phones): tighter main menu so every option fits; the list scrolls if it still doesn't. */
+.menu-left { max-height: 100%; }
+.menu-list { overflow-y: auto; scrollbar-width: none; flex: 1 1 auto; min-height: 0; }
+@media (max-height: 560px) {
+  .main-menu { padding: 16px 40px; }
+  .menu-left .logo { height: 138px; transform: scale(0.62); }
+  .menu-item { padding: 3px 18px 3px 22px; margin: 1px 0; }
+}

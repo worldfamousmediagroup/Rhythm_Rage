@@ -223,7 +223,7 @@ test('Final Judgment screen: collection, practice command and cinematic preview 
   test.setTimeout(240_000);
   const errors = await boot(page);
   await press(page, 'Enter');
-  await page.getByTestId('menu-final-judgment').click();
+  await page.getByTestId('menu-do-them-dirty').click();
   await expect(page.getByTestId('finisher-collection')).toBeVisible();
   await expect(page.getByTestId('fn-completion')).toContainText('%');
   await page.getByTestId('fn-tab-practice').click();

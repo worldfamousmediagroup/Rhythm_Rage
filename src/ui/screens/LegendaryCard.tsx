@@ -61,7 +61,7 @@ export function LegendaryCard({ pack, def, unlocked, exhibition, progress, costu
               </div>
               {d.rageMode && (
                 <div className="lc-moves">
-                  <b>OVERTHROW</b> {d.rageMode.name} · <b>FINAL JUDGMENT</b> {d.finalNote?.name}
+                  <b>OVERTHROW</b> {d.rageMode.name} · <b>FINISHER</b> {d.finalNote?.name}
                 </div>
               )}
               {arena && (

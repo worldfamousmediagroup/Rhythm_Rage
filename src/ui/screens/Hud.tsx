@@ -315,7 +315,7 @@ function FinaleText() {
       )}
       {fin.frame >= fin.length - 70 && (
         <div className="finale-win" data-testid="final-note-banner">
-          <div className="fw-0">FINAL JUDGMENT</div>
+          <div className="fw-0">DONE DIRTY</div>
           <div className="fw-1">{def.name}</div>
           <div className="fw-2">{script.slot === 'stage' ? `STAGE FINALE · ${script.name.toUpperCase()}` : script.name.toUpperCase()}</div>
         </div>
