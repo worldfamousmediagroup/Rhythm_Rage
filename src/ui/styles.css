@@ -513,3 +513,48 @@ img.vs-art { object-fit: contain; object-position: 50% 100%; background: transpa
 @keyframes superGlow { from { box-shadow: 0 0 6px rgba(212,175,55,0.5); } to { box-shadow: 0 0 18px rgba(255,215,90,0.95); } }
 @keyframes superFlash { from { opacity: 0.75; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .super-ready .super-bar, .super-prompt { animation: none; } }
+
+/* --------------------------------------------------------- Phones and tablets */
+/* Menus and HUD scale down on screens smaller than 1280x720 (--ui-zoom is set by App). */
+.app > :not(.game-canvas):not(.scanlines):not(.rotate-prompt) { zoom: var(--ui-zoom, 1); }
+html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }
+
+.rotate-prompt { display: none; position: fixed; inset: 0; z-index: 1000; background: var(--black); color: var(--platinum); flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
+.rotate-prompt b { font-family: var(--display); letter-spacing: 3px; font-size: 22px; color: var(--gold); }
+.rotate-prompt span { color: var(--silver); font-size: 15px; }
+.rotate-phone { width: 46px; height: 78px; border: 4px solid var(--silver); border-radius: 9px; animation: rotatePhone 2.2s ease-in-out infinite; }
+@keyframes rotatePhone { 0%, 25% { transform: rotate(0deg); } 55%, 100% { transform: rotate(-90deg); border-color: var(--gold); } }
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 900px) { .rotate-prompt { display: flex; } }
+
+/* The HUD makes room for the on-screen controls. */
+.hud.touch .hud-bottom { bottom: auto; top: 118px; }
+.hud.touch .super-prompt { font-size: 11px; }
+
+/* On-screen controls: sized in real screen pixels (they undo the HUD's zoom). */
+.touch-controls { position: absolute; inset: 0; pointer-events: none; zoom: calc(1 / var(--ui-zoom, 1)); z-index: 40;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.touch-controls * { touch-action: none; -webkit-user-select: none; user-select: none; }
+.touch-stick-zone { position: absolute; left: 0; bottom: 0; width: 42%; height: 62%; pointer-events: auto; }
+.touch-stick { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border: 2px solid rgba(197,200,208,0.35); }
+.touch-stick.idle { left: calc(env(safe-area-inset-left) + 96px); top: auto; bottom: 34px; margin: 0 0 0 -62px; opacity: 0.55; }
+.touch-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #e9ebf0, #8d9098); box-shadow: 0 4px 14px rgba(0,0,0,0.6); }
+.touch-buttons { position: absolute; right: calc(env(safe-area-inset-right) + 14px); bottom: calc(env(safe-area-inset-bottom) + 14px);
+  display: grid; grid-template-columns: repeat(3, 62px); grid-auto-rows: 62px; gap: 10px; pointer-events: auto; }
+.touch-btn { border-radius: 50%; border: 2px solid rgba(197,200,208,0.45); background: rgba(23,25,31,0.62); color: var(--platinum);
+  font-family: var(--display); font-size: 16px; letter-spacing: 1px; padding: 0; backdrop-filter: blur(2px); }
+.touch-btn.held { background: rgba(200,16,46,0.75); border-color: #ff6a6a; transform: scale(0.94); }
+.touch-btn.sp { border-color: rgba(120,170,255,0.7); }
+.touch-btn.sup { font-size: 12px; border-color: rgba(212,175,55,0.6); color: #c9b27a; }
+.touch-btn.sup.ready { color: #1a1205; background: radial-gradient(circle, #ffe08a, var(--gold)); border-color: #fff0b8; box-shadow: 0 0 18px rgba(255,208,106,0.8); animation: superGlow 0.9s ease-in-out infinite alternate; }
+.touch-btn.blk, .touch-btn.thr { grid-column: span 1; border-radius: 14px; font-size: 12px; }
+.touch-btn.blk { grid-column: 1 / span 2; border-radius: 31px; }
+.touch-pause { position: absolute; top: calc(env(safe-area-inset-top) + 92px); left: 50%; transform: translateX(-50%); pointer-events: auto;
+  width: 46px; height: 34px; border-radius: 10px; border: 1px solid rgba(197,200,208,0.4); background: rgba(8,9,13,0.6); color: var(--silver); font-size: 13px; }
+@media (max-height: 430px) {
+  .touch-buttons { grid-template-columns: repeat(3, 54px); grid-auto-rows: 54px; gap: 8px; }
+  .touch-btn { font-size: 14px; }
+  .touch-btn.blk { border-radius: 27px; }
+  .touch-pause { top: calc(env(safe-area-inset-top) + 64px); }
+}

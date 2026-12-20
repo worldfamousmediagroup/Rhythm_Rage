@@ -5,6 +5,9 @@ import { FixedStepLoop } from '../engine/gameLoop';
 import { METER_LEVEL_NAMES } from '../combat/constants';
 import { CommandMatcher, primaryFinalNote, stageFinale, type FinisherScript } from '../finishers';
 
+/** Final Judgment plays on its own after this long if the winner has not started a command (3 s). */
+const AUTO_FINISHER_FRAMES = 180;
+
 export type MatchMode = 'cpu' | 'versus' | 'training';
 
 /** FINAL JUDGMENT: an optional, non-graphic cinematic finisher after the match-deciding K.O. */
@@ -102,6 +105,8 @@ export class MatchSession {
   finalNoteWindow = DEFAULT_FINAL_NOTE_WINDOW;
   /** Any Super press performs Final Judgment (settings: simplified commands). */
   simpleFinishers = false;
+  /** Every winner finishes the match: if no command is entered, the Final Judgment plays on its own. */
+  autoFinishers = true;
   /** Finishers performed this session (for progression): ids. */
   performedLog: string[] = [];
 
@@ -222,7 +227,7 @@ export class MatchSession {
       };
       this.finalePrev = held;
       // A CPU winner performs it sometimes (seeded, so replays match).
-      this.finaleCpuWill = !human && ((this.opts.seed ?? 1337) + this.sim.round * 7 + this.sim.frame) % 2 === 0;
+      this.finaleCpuWill = !human && (this.autoFinishers || ((this.opts.seed ?? 1337) + this.sim.round * 7 + this.sim.frame) % 2 === 0);
       this.callout('FINAL JUDGMENT!', 'big', '#D4AF37');
       for (const l of this.listeners) l({ type: 'special', player: w, moveId: 'finalNoteOffer', super: false });
       return;
@@ -250,6 +255,13 @@ export class MatchSession {
         return;
       }
       this.finalePrev = bits;
+      // Auto finish: nobody started a command after a few seconds (or the window is about to close).
+      if (!pick && this.autoFinishers && !this.opts.practice && f.script) {
+        const t = Math.max(f.offerFrame, f.offerClock);
+        const idle = f.progress === 0 && t >= AUTO_FINISHER_FRAMES;
+        const closing = f.offerFrames > 0 && t >= f.offerFrames - 1;
+        if (idle || closing) pick = 'primary';
+      }
     } else if (f.offerFrame >= 45) {
       if (this.finaleCpuWill && f.script) pick = 'primary';
       else f.state = 'done';

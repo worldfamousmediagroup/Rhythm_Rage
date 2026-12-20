@@ -23,6 +23,8 @@ export interface Settings {
   finalNoteWindow: number;
   /** Final Judgment: any Super press performs it (accessibility / casual). */
   simpleFinishers: boolean;
+  /** Every winner performs a Final Judgment (it plays on its own if no command is entered). */
+  autoFinishers: boolean;
   /** Final Judgment: particle density 0.2..1. */
   finisherParticles: number;
   /** No bright flashes or strobes. */
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   realisticModels: true,
   finalNoteWindow: 10,
   simpleFinishers: false,
+  autoFinishers: true,
   finisherParticles: 1,
   reducedFlashing: false,
   subtitles: true,

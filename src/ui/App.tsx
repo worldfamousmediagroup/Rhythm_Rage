@@ -58,6 +58,7 @@ export function App() {
     };
   }, []);
 
+  useUiZoom();
   const screen = a.screen;
   return (
     <div className={`app screen-${screen}`}>
@@ -118,6 +119,11 @@ export function App() {
         </div>
       )}
       {a.settings.showFps && <FpsCounter />}
+      <div className="rotate-prompt" data-testid="rotate-prompt">
+        <div className="rotate-phone" />
+        <b>TURN YOUR DEVICE SIDEWAYS</b>
+        <span>OVERTHROWN plays in landscape.</span>
+      </div>
     </div>
   );
 }
@@ -163,6 +169,26 @@ function Title() {
       </div>
     </div>
   );
+}
+
+/**
+ * Scales the menus and HUD down on screens smaller than the 1280x720 layout (phones, small tablets),
+ * through the --ui-zoom CSS variable. The 3D view always fills the screen at full resolution.
+ */
+function useUiZoom() {
+  useEffect(() => {
+    const apply = () => {
+      const z = Math.min(1, window.innerWidth / 1280, window.innerHeight / 720);
+      document.documentElement.style.setProperty('--ui-zoom', z.toFixed(3));
+    };
+    apply();
+    window.addEventListener('resize', apply);
+    window.addEventListener('orientationchange', apply);
+    return () => {
+      window.removeEventListener('resize', apply);
+      window.removeEventListener('orientationchange', apply);
+    };
+  }, []);
 }
 
 function FpsCounter() {

@@ -92,8 +92,19 @@ describe('Final Judgment', () => {
     expect(s.finale.state).toBe('offer');
   });
 
-  it('times out into the normal victory', () => {
+  it('every winner finishes: it plays on its own when no command is entered', () => {
     const { s } = session();
+    koP2(s);
+    toOffer(s);
+    for (let i = 0; i < 200 && s.finale.state === 'offer'; i++) s.stepOnce();
+    expect(s.finale.state).toBe('playing');
+    expect(s.finale.kind).toBe('primary');
+    expect(s.finale.performed).toBe(true);
+  });
+
+  it('times out into the normal victory when Always finish is off', () => {
+    const { s } = session();
+    s.autoFinishers = false;
     s.finalNoteWindow = 2;
     koP2(s);
     toOffer(s);

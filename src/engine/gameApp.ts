@@ -174,6 +174,7 @@ export class GameApp {
       this.session.reducedMotion = this.settings.reducedMotion;
       this.session.finalNoteWindow = this.settings.finalNoteWindow;
       this.session.simpleFinishers = this.settings.simpleFinishers;
+      this.session.autoFinishers = this.settings.autoFinishers;
     }
     this.emit();
   }
@@ -224,6 +225,7 @@ export class GameApp {
     s.reducedMotion = this.settings.reducedMotion;
     s.finalNoteWindow = this.settings.finalNoteWindow;
     s.simpleFinishers = this.settings.simpleFinishers;
+    s.autoFinishers = this.settings.autoFinishers;
     this.input.autoAssign(opts.mode === 'versus' ? 2 : 1);
     s.readInput = (p) => this.input.read(p);
     s.afterStep = () => this.input.endStep();

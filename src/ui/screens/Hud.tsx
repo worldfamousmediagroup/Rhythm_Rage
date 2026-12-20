@@ -9,6 +9,7 @@ import type { Fighter } from '../../combat/fighter';
 import { Btn } from '../../combat/types';
 import { keyLabel, PAD_LABELS, padFamily } from '../../input/bindings';
 import { commandText, stepGlyph } from '../../finishers';
+import { TouchControls, isTouchDevice, useTouchDevice } from '../TouchControls';
 
 const CALLOUT_MS = 1400;
 
@@ -21,8 +22,10 @@ export function Hud() {
   const timer = sim.timerSeconds;
   const callouts = s.callouts.filter((c) => now - c.t < (c.kind === 'big' ? 1600 : c.kind === 'quote' ? 3200 : CALLOUT_MS));
   const training = s.opts.mode === 'training';
+  const touch = useTouchDevice();
+  const showTouch = touch && !s.paused && sim.phase !== 'matchOver';
   return (
-    <div className={`hud ${s.finale.state === 'playing' ? 'cinematic' : ''}`} data-testid="hud">
+    <div className={`hud ${s.finale.state === 'playing' ? 'cinematic' : ''} ${touch ? 'touch' : ''}`} data-testid="hud">
       {now - audio.trackStartedAt < 6000 && (audio.currentTrack || audio.trackError) && (
         <div className="now-playing" data-testid="now-playing">{audio.currentTrack ? `♪ ${audio.currentTrack}` : `♪ music failed to load (${audio.trackError})`}</div>
       )}
@@ -55,7 +58,8 @@ export function Hud() {
       {s.finale.state === 'playing' && s.finale.frame > 30 && <div className="finale-skip">Press any button to skip</div>}
       {s.finale.state === 'playing' && <FinaleText />}
       {training && <TrainingPanel />}
-      <div className="hud-hint">ESC / START: PAUSE</div>
+      {!touch && <div className="hud-hint">ESC / START: PAUSE</div>}
+      {showTouch && <TouchControls superReady={a.meter >= SUPER_COST} />}
     </div>
   );
 }
@@ -229,6 +233,7 @@ function TrainingPanel() {
 
 /** Human-readable label of a player's Super control on their current device. */
 function superLabel(player: number): string {
+  if (player === 0 && isTouchDevice()) return 'SUPER';
   const dev = app.input.devices[player];
   if (dev.kind === 'keyboard') return keyLabel(app.input.keyBindings[dev.bindings].Super[0] ?? 'KeyP');
   const pad = navigator.getGamepads?.()[dev.index];

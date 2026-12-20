@@ -107,6 +107,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               ))}
             </Row>
             <Toggle label="Simplified Final Judgment commands (just press Super)" v={s.simpleFinishers} on={(v) => set({ simpleFinishers: v })} />
+            <Toggle label="Always finish: Final Judgment plays on its own if no command is entered" v={s.autoFinishers} on={(v) => set({ autoFinishers: v })} />
           </div>
         )}
         {TABS[tab] === 'CONTROLS' && (
