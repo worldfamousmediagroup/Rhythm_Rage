@@ -3,7 +3,7 @@ import { ROSTER, rosterArt } from '../data/fighters';
 
 /**
  * Stylised character portraits drawn in SVG. Original artwork for original
- * characters; locked/unbuilt fighters show an anonymous silhouette.
+ * characters; locked/unbuilt fighters show a plain question-mark badge (no person shape).
  */
 export function Portrait({ id, locked = false, flip = false }: { id: string; locked?: boolean; flip?: boolean }) {
   const pp = personalArt(id);
@@ -42,10 +42,9 @@ export function Portrait({ id, locked = false, flip = false }: { id: string; loc
 
 function Silhouette() {
   return (
-    <g fill="#101116" stroke="#2c2e36" strokeWidth="2">
-      <path d="M40 240 C40 180 70 165 100 165 C130 165 160 180 160 240 Z" />
-      <ellipse cx="100" cy="110" rx="38" ry="46" />
-      <text x="100" y="125" textAnchor="middle" fill="#3a3d47" stroke="none" fontSize="48" fontFamily="Impact, Arial Black">?</text>
+    <g fill="none" stroke="#3a3d47" strokeWidth="3">
+      <circle cx="100" cy="125" r="46" />
+      <text x="100" y="143" textAnchor="middle" fill="#4a4d58" stroke="none" fontSize="52" fontFamily="Impact, Arial Black">?</text>
     </g>
   );
 }

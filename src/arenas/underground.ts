@@ -1,6 +1,6 @@
 import {
   Color3, Color4, DirectionalLight, HemisphericLight, Mesh, MeshBuilder, MirrorTexture, ParticleSystem, Plane, PointLight, Scene,
-  StandardMaterial, TransformNode, Vector3, InstancedMesh, ShadowGenerator,
+  StandardMaterial, TransformNode, Vector3, ShadowGenerator,
 } from '@babylonjs/core';
 import { brickTexture, floorTexture, neonSignTexture, radialTexture, smokeTexture } from '../effects/textures';
 import type { GraphicsQuality } from '../settings/settings';
@@ -163,18 +163,6 @@ export function buildUnderground(scene: Scene, quality: GraphicsQuality): Arena 
     platters.push(place(MeshBuilder.CreateCylinder('ugPlatter', { height: 0.02, diameter: 0.55, tessellation: 24 }, scene), new Vector3(x, 1.24, 0), vinyl, booth));
   }
   place(MeshBuilder.CreateBox('ugMixer', { width: 0.6, height: 0.1, depth: 0.55 }, scene), new Vector3(0, 1.2, 0), mat('ugMixerMat', '#1b1b22', '#220508', 0.8), booth);
-  // DJ silhouette
-  const djMat = mat('ugDJ', '#0a0a0e', undefined, 0.2);
-  const dj = new TransformNode('ugDJNode', scene);
-  dj.parent = booth;
-  dj.position = new Vector3(0, 1.1, 0.5);
-  place(MeshBuilder.CreateCapsule('ugDJBody', { height: 0.9, radius: 0.22 }, scene), new Vector3(0, 0.45, 0), djMat, dj).scaling = new Vector3(1, 1, 1.4);
-  place(MeshBuilder.CreateSphere('ugDJHead', { diameter: 0.26 }, scene), new Vector3(0, 1.05, 0), djMat, dj);
-  const phones = place(MeshBuilder.CreateTorus('ugDJPhones', { diameter: 0.3, thickness: 0.03 }, scene), new Vector3(0, 1.1, 0), mat('ugPhones', '#000', '#FF3030'), dj);
-  phones.rotation.x = Math.PI / 2;
-  phones.rotation.z = Math.PI / 2;
-  glow.push(phones);
-
   // Speaker stacks
   const spkMat = mat('ugSpk', '#0e0e12', undefined, 0.3);
   const coneMat = mat('ugCone', '#1d1d24', undefined, 0.8);
@@ -224,35 +212,7 @@ export function buildUnderground(scene: Scene, quality: GraphicsQuality): Arena 
     beams.push(pivot);
   }
 
-  // Crowd: instanced silhouettes behind barriers on both sides of the booth.
-  const crowdMat = mat('ugCrowd', '#09080c', undefined, 0.25);
-  crowdMat.emissiveColor = new Color3(0.03, 0.01, 0.04);
-  const body = MeshBuilder.CreateCapsule('ugCrowdBody', { height: 1.3, radius: 0.2, tessellation: 8 }, scene);
-  const headM = MeshBuilder.CreateSphere('ugCrowdHead', { diameter: 0.25, segments: 6 }, scene);
-  headM.position.y = 0.82;
-  const person = Mesh.MergeMeshes([body, headM], true)!;
-  person.material = crowdMat;
-  person.parent = root;
-  person.isVisible = false;
-  person.isPickable = false;
-  const crowd: { m: InstancedMesh; baseY: number; phase: number; arms: number }[] = [];
-  const density = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1;
-  let seed = 11;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let row = 0; row < 3; row++) {
-    for (let i = 0; i < 26; i++) {
-      if (rnd() > density) continue;
-      const x = -13 + i * 1.04 + (rnd() - 0.5) * 0.4;
-      if (Math.abs(x) < 2.6 && row < 2) continue; // gap for the DJ booth
-      const z = 3.2 + row * 0.9 + (rnd() - 0.5) * 0.3;
-      const inst = person.createInstance('ugFan');
-      inst.parent = root;
-      const s = 0.9 + rnd() * 0.25;
-      inst.scaling = new Vector3(s, s, s);
-      inst.position = new Vector3(x, 0.65 * s + row * 0.18, z);
-      crowd.push({ m: inst, baseY: inst.position.y, phase: rnd() * Math.PI * 2, arms: rnd() });
-    }
-  }
+  // No crowd silhouettes (Jay, 2026-12-19): the dark capsule people read as black blobs behind the fighters.
   // Barrier rail
   const rail = place(MeshBuilder.CreateBox('ugRail', { width: 26, height: 0.06, depth: 0.06 }, scene), new Vector3(0, 1.0, 2.7), mat('ugRailMat', '#C5C8D0', undefined, 1));
   void rail;
@@ -327,19 +287,12 @@ export function buildUnderground(scene: Scene, quality: GraphicsQuality): Arena 
         c.scaling.set(s, 1, s);
       }
       for (const p of platters) p.rotation.y = t * 3.5;
-      dj.position.y = 1.1 + pulse * 0.05;
-      dj.rotation.y = Math.sin(t * 1.3) * 0.3;
       beams.forEach((b, i) => {
         b.rotation.z = Math.sin(t * 0.7 + i) * 0.5;
         b.rotation.x = Math.cos(t * 0.5 + i * 2) * 0.25;
       });
       beamMat.alpha = 0.04 + pulse * 0.05 + hype * 0.04;
       beamMat2.alpha = 0.04 + (1 - pulse) * 0.03 + hype * 0.04;
-      for (const c of crowd) {
-        const bounce = Math.max(0, Math.sin((t * Math.PI * 2 * 96) / 60 + c.phase)) * (0.04 + hype * 0.14);
-        c.m.position.y = c.baseY + bounce;
-        c.m.rotation.z = Math.sin(t * 1.1 + c.phase) * 0.05;
-      }
     },
     setRenderList(meshes) {
       if (mirror) mirror.renderList = meshes;

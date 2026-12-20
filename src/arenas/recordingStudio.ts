@@ -9,7 +9,7 @@ import type { Arena } from './underground';
 /**
  * ARENA 2: THE RECORDING STUDIO — a high-end live room after midnight.
  * Warm oak floor and rug, acoustic panelling, award records on the walls and a
- * glass wall onto the control room, where a producer rides the faders.
+ * glass wall onto the control room.
  * Procedural geometry and textures only (original, no external assets).
  * Everything here is decoration and never touches the combat simulation.
  */
@@ -215,18 +215,9 @@ export function buildRecordingStudio(scene: Scene, quality: GraphicsQuality): Ar
     c.rotation.x = Math.PI / 2;
     cones.push(c);
   }
-  // Producer silhouette riding the faders, and a friend on the sofa at the back.
-  const silMat = mat('stSil', '#0b0a0c', undefined, 0.2);
-  const producer = new TransformNode('stProducer', scene);
-  producer.parent = root;
-  producer.position = new Vector3(0.6, 0, 9.7);
-  place(MeshBuilder.CreateCapsule('stProdBody', { height: 1.0, radius: 0.24 }, scene), new Vector3(0, 1.05, 0), silMat, producer);
-  const prodHead = place(MeshBuilder.CreateSphere('stProdHead', { diameter: 0.26 }, scene), new Vector3(0, 1.72, -0.04), silMat, producer);
+  // Empty chair and sofa in the control room (no silhouette people).
   box('stChair', 0.6, 0.5, 0.6, new Vector3(0.6, 0.25, 9.8), mat('stChairMat', '#1a1a1e', undefined, 0.4));
   box('stSofa', 2.6, 0.45, 0.8, new Vector3(-3, 0.3, 11.6), mat('stSofaMat', '#3a2018', undefined, 0.05));
-  const friend = place(MeshBuilder.CreateCapsule('stFriend', { height: 0.9, radius: 0.22 }, scene), new Vector3(-3.4, 0.95, 11.6), silMat);
-  const friendHead = place(MeshBuilder.CreateSphere('stFriendHead', { diameter: 0.25 }, scene), new Vector3(-3.4, 1.55, 11.58), silMat);
-  void friend;
 
   // The control room sits on a raised floor so the desk shows above the window sill.
   const cr = new TransformNode('stControlRoom', scene);
@@ -350,10 +341,6 @@ export function buildRecordingStudio(scene: Scene, quality: GraphicsQuality): Ar
         const s = 1 + pulse * 0.1;
         c.scaling.set(s, 1, s);
       }
-      const nod = Math.pow(Math.max(0, Math.sin(beat * Math.PI)), 2);
-      producer.rotation.x = nod * 0.08;
-      prodHead.position.y = 1.72 - nod * 0.04;
-      friendHead.position.y = 1.55 - nod * 0.03 * (0.5 + hype);
       lamps.forEach((l, i) => {
         l.rotation.z = Math.sin(t * 0.6 + i) * 0.015;
       });
