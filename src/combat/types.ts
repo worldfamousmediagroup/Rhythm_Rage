@@ -123,6 +123,8 @@ export interface MoveData {
   next?: string;
   /** Recorded voice line played when the move starts (path relative to BASE_URL; render side only). */
   voice?: string;
+  /** Line the fighter shouts when the move starts (shown as an on-screen quote). */
+  shout?: string;
   /** Screen-shake strength on hit, 0..1 (render side only, respects the camera-shake setting). */
   shake?: number;
   fx?: string;
@@ -394,8 +396,16 @@ export interface CompanionProfile {
   visual: string;
   /** Sprite images (paths relative to BASE_URL): a side-profile running/leaping pose facing right, and a front-facing standing pose. */
   sprites: { run: string; stand: string };
+  /** Width / height of each sprite image. */
+  aspect?: { run: number; stand: number };
   /** Height in metres on screen. */
   height: number;
+  /** 'pounce' (default): runs in and leaps into the target. 'blast': flashes in at speed, jumps, spins and releases an energy shockwave at range. */
+  style?: 'pounce' | 'blast';
+  /** Energy colours: crimson and gold (default) or electric blue and gold. */
+  energy?: 'crimson' | 'electric';
+  /** Profile title shown after the name. */
+  title?: string;
   /** 0..1: chance the companion joins the round-one entrance. */
   entranceChance: number;
   /** Text shown with the victory celebration. */

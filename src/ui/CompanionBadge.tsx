@@ -8,6 +8,7 @@ export function CompanionBadge({ c, achieved }: { c: CompanionProfile; achieved?
       <img src={base + c.sprites.stand} alt={c.name} />
       <div>
         <b>{c.role.toUpperCase()}</b> {c.name}
+        {c.title && <span className="companion-title"> · {c.title.toUpperCase()}</span>}
         <div className="companion-sub">Companion assist: Down + Special + Throw</div>
         {c.achievement && achieved !== undefined && (
           <div className="companion-sub">Secret achievement: {achieved ? c.achievement.name : '???'}</div>

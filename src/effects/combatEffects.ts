@@ -1,7 +1,7 @@
 import { Color3, Color4, Mesh, MeshBuilder, ParticleSystem, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { radialTexture } from './textures';
 
-export type SparkKind = 'hit' | 'heavy' | 'counter' | 'block' | 'perfect' | 'super' | 'dust' | 'gold' | 'crimson' | 'debris' | 'tint0' | 'tint1' | 'tint2';
+export type SparkKind = 'hit' | 'heavy' | 'counter' | 'block' | 'perfect' | 'super' | 'dust' | 'gold' | 'crimson' | 'electric' | 'debris' | 'tint0' | 'tint1' | 'tint2';
 
 /** Pooled hit sparks, projectile visuals and rage auras. */
 export class CombatEffects {
@@ -60,6 +60,7 @@ export class CombatEffects {
     // legendary energy: metallic gold lightning sparks, crimson bursts and ground debris
     make('gold', new Color4(1, 0.82, 0.3, 1), new Color4(1, 0.95, 0.7, 1), [0.03, 0.14], [6, 14], 300);
     make('crimson', new Color4(0.95, 0.05, 0.1, 1), new Color4(1, 0.3, 0.2, 1), [0.08, 0.3], [4, 10], 300);
+    make('electric', new Color4(0.25, 0.55, 1, 1), new Color4(0.75, 0.9, 1, 1), [0.03, 0.13], [6, 15], 400);
     make('debris', new Color4(0.35, 0.3, 0.3, 1), new Color4(0.55, 0.45, 0.4, 1), [0.05, 0.14], [3, 7], 200);
     this.systems.get('debris')!.gravity = new Vector3(0, -14, 0);
     // three recolourable systems for Final Judgment bursts (round-robin so two colours can fire on one frame)

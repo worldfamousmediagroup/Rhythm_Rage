@@ -19,6 +19,17 @@ fighter: it has no health, no hurtbox and cannot be hit, targeted, thrown or cau
 | Profile badge, HUD cooldown chip, touch button | `src/ui/CompanionBadge.tsx`, `Hud.tsx`, `TouchControls.tsx` |
 | "Won with the companion" achievements | `wonWithCompanion` in `src/progression/progression.ts` |
 
+Two companion styles exist (`CompanionProfile.style`):
+
+- **pounce** (default): runs in along the floor (side-profile sprite), leaps and meets the target at chest
+  height when the hit lands, drops back, celebrates and runs off. Enters entrances and victories on foot.
+- **blast**: streaks in as a see-through, stretched figure inside lightning, jumps with two spins, fires an
+  energy beam and floor shockwaves at range (a wide projectile box makes the hit land at range), lands in a
+  crouch, waits for the owner's follow-up, then flashes over for a fist bump and vanishes in a flash.
+  Entrances and victories use a flash in. Colours come from `energy` (`crimson` or `electric`).
+
+`MoveData.shout` shows the caller's line as an on-screen quote when the call starts.
+
 Counterplay: the call has a long startup (it can be hit), the companion runs along the ground (jump it)
 and it can be blocked (no follow-up then). One companion on screen at a time, and the cooldown blocks
 repeats.
@@ -36,4 +47,6 @@ To replace the sprites with a full 3D companion, these assets are needed:
    (tail bones), sit/idle with breathing, look-up for a head rub, and run-off.
 3. Owner animations: whistle (hand to mouth), point/command, and a crouching head rub with a hand
    contact point.
-4. Audio: real recorded barks and footsteps of the companion (the current bark is a synthesised stand-in).
+4. Audio: real recordings of the companion (the current bark is a synthesised stand-in).
+5. For a blast-style companion: run, jump, spin, energy release, landing, fist bump and idle clips, plus the
+   owner's fist-bump clip. Today one standing/crouching image is scaled and flipped to suggest a spin.

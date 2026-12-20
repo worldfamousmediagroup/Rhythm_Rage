@@ -421,6 +421,13 @@ export class MatchSession {
         }
         else if (e.moveId === this.sim.crownBreaker(this.sim.fighters[e.player]).id) this.callout(this.sim.crownBreaker(this.sim.fighters[e.player]).name.toUpperCase(), side(e.player), '#FF3030', 'UNBLOCKABLE GUARD BREAK');
         else if (e.super) this.callout(this.sim.fighters[e.player].def.moves[e.moveId]?.name.toUpperCase() ?? 'SUPER', side(e.player), '#D4AF37');
+        else {
+          const m = this.sim.fighters[e.player].def.moves[e.moveId];
+          if (m?.shout) {
+            this.callout(m.name.toUpperCase(), side(e.player), '#D4AF37');
+            this.callout(`“${m.shout}”`, 'quote', '#F5F5F7', this.sim.fighters[e.player].def.name);
+          }
+        }
         break;
       case 'ability': {
         if (e.kind === 'bind') {

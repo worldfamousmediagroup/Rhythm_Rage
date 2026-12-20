@@ -579,3 +579,4 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .touch-btn.touch-assist{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 244px);width:96px;height:40px;border-radius:20px;font-size:12px;pointer-events:auto;opacity:.6}
 .touch-btn.touch-assist.ready{opacity:1;border-color:rgba(212,175,55,.8);color:#ffd98a;box-shadow:0 0 12px rgba(200,16,46,.6)}
 @media (max-height: 430px){.touch-btn.touch-assist{bottom:calc(env(safe-area-inset-bottom) + 212px);height:34px}}
+.companion-title{color:#7fb6ff;letter-spacing:.08em;font-size:11px}

@@ -327,17 +327,20 @@ export class GameApp {
         case 'companion':
           r().companionEvent(s.sim, e.phase, e.player, e.x);
           if (e.phase === 'hit') {
-            audio.play('boom', 0.8);
-            r().effects.shockwave(e.x, [1, 0.7, 0.25], 2.2);
-            r().camera.shake(0.08);
+            if (s.sim.fighters[e.player].def.companion?.style === 'blast') r().camera.shake(0.14);
+            else {
+              audio.play('boom', 0.8);
+              r().effects.shockwave(e.x, [1, 0.7, 0.25], 2.2);
+              r().camera.shake(0.08);
+            }
           }
           break;
         case 'special': {
           const caller = s.sim.fighters[e.player].def;
           const vm = caller.moves[e.moveId];
           if (e.moveId === caller.moveMap.assist) {
-            // companion call: whistle, then the shout
-            audio.play('whistle');
+            // companion call: a whistle (or a crack of lightning), then the shout
+            audio.play(caller.companion?.style === 'blast' ? 'lightning' : 'whistle');
             if (vm?.voice) {
               const line = vm.voice;
               setTimeout(() => audio.fighterLine(line), 520);

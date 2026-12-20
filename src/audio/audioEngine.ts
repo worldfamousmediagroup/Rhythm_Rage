@@ -47,7 +47,7 @@ export type Sfx =
   // Final Judgment cinematic sounds (all synthesised, original)
   | 'boom' | 'bass' | 'whoosh' | 'chime' | 'zap' | 'snap' | 'slash' | 'choir' | 'finaleSting'
   // companion assist (synthesised; the bark is a placeholder until a real recording is supplied)
-  | 'whistle' | 'bark' | 'paws';
+  | 'whistle' | 'bark' | 'paws' | 'lightning' | 'blast' | 'fistBump';
 
 export type MusicMood = 'off' | 'menu' | 'select' | 'fight' | 'intense' | 'rage' | 'victory';
 
@@ -380,6 +380,24 @@ export class AudioEngine {
         this.tone(t, 1520, 0.1, out, { type: 'square', endFreq: 900, gain: 0.07 * k, attack: 0.008 });
         this.noise(t, 0.11, out, { type: 'bandpass', freq: 1500, q: 1.6, gain: 0.35 * k, attack: 0.005 });
         this.noise(t, 0.35, this.reverbSend, { type: 'bandpass', freq: 1200, q: 1.2, gain: 0.12 * k });
+        break;
+      case 'lightning': // electric crackle: a fizzing snap with a fast falling zap
+        this.noise(t, 0.09, out, { type: 'highpass', freq: 3800, gain: 0.32 * k, attack: 0.002 });
+        this.noise(t + 0.03, 0.06, out, { type: 'bandpass', freq: 2200, q: 4, gain: 0.25 * k, attack: 0.002 });
+        this.tone(t, 2400, 0.14, out, { type: 'sawtooth', endFreq: 180, gain: 0.1 * k });
+        this.noise(t, 0.4, this.reverbSend, { type: 'highpass', freq: 2500, gain: 0.1 * k });
+        break;
+      case 'blast': // energy shockwave: rising charge, crack, deep boom and a long tail
+        this.tone(t, 160, 0.22, out, { type: 'sawtooth', endFreq: 900, gain: 0.12 });
+        this.noise(t + 0.18, 0.12, out, { type: 'highpass', freq: 3000, gain: 0.5 });
+        this.impact('slam', t + 0.2, 1.0, 0, 0.6);
+        this.tone(t + 0.2, 70, 0.9, out, { endFreq: 30, gain: 0.8 });
+        this.noise(t + 0.2, 1.2, this.reverbSend, { freq: 400, gain: 0.5 });
+        break;
+      case 'fistBump': // knuckles meet: a soft tap with a bright sparkle
+        this.noise(t, 0.05, out, { type: 'lowpass', freq: 900, gain: 0.4, attack: 0.002 });
+        this.tone(t + 0.02, 1568, 0.35, out, { type: 'triangle', gain: 0.1 });
+        this.tone(t + 0.06, 2349, 0.45, this.reverbSend, { type: 'sine', gain: 0.12 });
         break;
       case 'paws': // quick light footsteps with a click of claws
         for (let n = 0; n < 7; n++) {
