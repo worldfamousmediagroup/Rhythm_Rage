@@ -546,7 +546,7 @@ export class BattleRenderer {
     this.arena.update(this.time, (this.time * 1.6) % 1, Math.min(1, this.hype), this.homeSurge(sim, finale));
     this.effects.projectiles(sim.projectiles, this.time, (o) => !!sim.fighters[o]?.def.legend);
     this.companionStageUpdate(sim, pos, playing);
-    this.companions.update(dt, this.time, sim.projectiles);
+    this.companions.update(dt, this.time, sim.projectiles, pos);
     this.effects.tick(dt);
     if (this.showHitboxes) this.drawDebug(sim);
     else this.hideDebug();

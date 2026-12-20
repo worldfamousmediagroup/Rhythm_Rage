@@ -12,14 +12,19 @@ import { radialTexture } from './textures';
  * its owner. A real 3D model with run, leap, bark, tail-wag and head-rub animations would replace the
  * sprite; see docs/COMPANIONS.md.
  */
-type Mode = 'hidden' | 'run' | 'leap' | 'bounce' | 'celebrate' | 'exit' | 'arrive' | 'sit' | 'rub';
+type Mode = 'hidden' | 'run' | 'impact' | 'bounce' | 'celebrate' | 'exit' | 'arrive' | 'sit' | 'rub';
 
 interface Actor {
   profile: CompanionProfile;
   run: Mesh;
   stand: Mesh;
   glow: Mesh;
+  shadow: Mesh;
   mode: Mode;
+  /** Target fighter during the attack (for the leap aim and the contact hold). */
+  target: number;
+  /** Height above the floor this frame (shared by the leap and the impact). */
+  lift: number;
   t: number;
   x: number;
   y: number;
@@ -37,7 +42,11 @@ interface Actor {
 export type CompanionCue = 'bark' | 'paws';
 
 const Z = -0.35; // a little in front of the fighters so the companion reads clearly
-const LEAP_S = 0.32;
+/** He takes off this far (gap to the target's body) and meets the target at chest height. */
+const LEAP_START = 2.6;
+const CONTACT_GAP = 0.5;
+const LEAP_PEAK = 0.78;
+const IMPACT_S = 0.14;
 const BOUNCE_S = 0.36;
 const CELEBRATE_S = 1.5;
 const EXIT_SPEED = 9;
@@ -47,6 +56,7 @@ export class CompanionFx {
   private actors: (Actor | null)[] = [null, null];
   private textures = new Map<string, Texture>();
   private glowMat: StandardMaterial;
+  private shadowMat: StandardMaterial;
   /** Sounds asked for this frame (drained by the app). */
   cues: { cue: CompanionCue; x: number }[] = [];
 
@@ -58,6 +68,13 @@ export class CompanionFx {
     this.glowMat.disableLighting = true;
     this.glowMat.alphaMode = 1; // additive
     this.glowMat.backFaceCulling = false;
+    // soft contact shadow on the floor: anchors him to the arena so his depth and height read
+    this.shadowMat = new StandardMaterial('companionShadow', scene);
+    this.shadowMat.diffuseColor = Color3.Black();
+    this.shadowMat.specularColor = Color3.Black();
+    this.shadowMat.opacityTexture = radialTexture(scene, 'companionShadowTex', 'rgba(0,0,0,0.75)', 'rgba(0,0,0,0)', 64);
+    this.shadowMat.disableLighting = true;
+    this.shadowMat.backFaceCulling = false;
   }
 
   private texture(url: string): Texture {
@@ -92,15 +109,20 @@ export class CompanionFx {
     profiles.forEach((p, i) => {
       if (!p) return;
       const h = p.height;
-      const run = this.sprite('companionRun' + i, p.sprites.run, h, 1.06);
+      const run = this.sprite('companionRun' + i, p.sprites.run, h, 1.65);
       const stand = this.sprite('companionStand' + i, p.sprites.stand, h * 1.05, 0.75);
-      const glow = MeshBuilder.CreatePlane('companionGlow' + i, { size: h * 1.7 }, this.scene);
+      const glow = MeshBuilder.CreatePlane('companionGlow' + i, { width: h * 2.6, height: h * 1.5 }, this.scene);
       glow.material = this.glowMat;
       glow.isPickable = false;
-      glow.billboardMode = Mesh.BILLBOARDMODE_ALL;
+      glow.billboardMode = Mesh.BILLBOARDMODE_Y;
       glow.isVisible = false;
+      const shadow = MeshBuilder.CreatePlane('companionShadow' + i, { width: h * 1.9, height: h * 0.7 }, this.scene);
+      shadow.material = this.shadowMat;
+      shadow.rotation.x = Math.PI / 2;
+      shadow.isPickable = false;
+      shadow.isVisible = false;
       this.actors[i] = {
-        profile: p, run, stand, glow, mode: 'hidden', t: 0, x: 0, y: 0, dir: 1, from: 0, to: 0, then: 'sit', barks: 0, sparkT: 0, pawsT: 0, energised: false,
+        profile: p, run, stand, glow, shadow, target: 1 - i, lift: 0, mode: 'hidden', t: 0, x: 0, y: 0, dir: 1, from: 0, to: 0, then: 'sit', barks: 0, sparkT: 0, pawsT: 0, energised: false,
       };
     });
   }
@@ -115,6 +137,7 @@ export class CompanionFx {
         a.run.dispose();
         a.stand.dispose();
         a.glow.dispose();
+        a.shadow.dispose();
       }
     }
     if (dispose) this.actors = [null, null];
@@ -138,16 +161,12 @@ export class CompanionFx {
     }
     a.dir = targetX >= x ? 1 : -1;
     a.t = 0;
-    if (phase === 'hit') {
-      a.mode = 'leap';
-      a.from = x;
-      a.to = targetX - a.dir * 0.15;
-    } else {
-      a.mode = 'bounce';
-      a.from = x;
-      a.to = x - a.dir * 1.4;
-      a.barks = 2; // no celebration after a block
-    }
+    // he meets the target's body (chest on a clean hit, the guard on a block), holds through the hit-stop, then drops back
+    a.mode = 'impact';
+    a.from = targetX - a.dir * CONTACT_GAP;
+    a.x = a.from;
+    a.to = a.from - a.dir * 1.3;
+    a.barks = phase === 'hit' ? 0 : 2; // no celebration after a block
   }
 
   /** Round-one entrance: sometimes the companion runs in and sits beside its owner. */
@@ -195,7 +214,7 @@ export class CompanionFx {
   /**
    * Per render frame. `projectiles`: the sim's live projectiles (a companion's runs with it).
    */
-  update(dt: number, time: number, projectiles: { owner: number; x: number; vx: number; data: { visual?: string; companion?: unknown } }[]): void {
+  update(dt: number, time: number, projectiles: { owner: number; x: number; vx: number; data: { visual?: string; companion?: unknown } }[], fighters: { x: number; y: number }[] = []): void {
     this.actors.forEach((a, i) => {
       if (!a) return;
       const p = projectiles.find((q) => q.owner === i && q.data.companion && q.data.visual === a.profile.visual);
@@ -218,7 +237,38 @@ export class CompanionFx {
       switch (a.mode) {
         case 'hidden':
           break;
-        case 'run':
+        case 'run': {
+          // sprint, then launch at the target so he arrives in the air at chest height exactly when the hit lands
+          const tgt = fighters[a.target];
+          const gap = tgt ? (tgt.x - a.x) * a.dir - CONTACT_GAP : 99;
+          const k = tgt && tgt.y < 0.3 && gap < LEAP_START - CONTACT_GAP && gap > -0.6 ? Math.min(1, Math.max(0, 1 - gap / (LEAP_START - CONTACT_GAP))) : 0;
+          if (k > 0) {
+            lift = Math.sin((k * Math.PI) / 2) * LEAP_PEAK;
+            tilt = 0.28 - k * 0.32; // nose up on take-off, levelling out to bite
+          } else {
+            // bounding gallop: the body pitches and lifts with each stride
+            const ph = time * 17;
+            lift = Math.max(0, Math.sin(ph)) * 0.09;
+            tilt = Math.sin(ph + 0.6) * 0.1;
+            a.pawsT -= dt;
+            if (a.pawsT <= 0) {
+              a.pawsT = 0.85;
+              this.cues.push({ cue: 'paws', x: a.x });
+            }
+          }
+          break;
+        }
+        case 'impact': {
+          lift = LEAP_PEAK;
+          tilt = -0.05;
+          if (a.t >= IMPACT_S) {
+            a.mode = 'bounce';
+            a.t = 0;
+            this.fx.spark('gold', a.x + a.dir * 0.3, LEAP_PEAK + 0.3, -0.3, 40);
+            this.fx.spark('crimson', a.x + a.dir * 0.3, LEAP_PEAK + 0.3, -0.3, 40);
+          }
+          break;
+        }
         case 'exit':
         case 'arrive': {
           if (a.mode === 'exit') {
@@ -233,8 +283,9 @@ export class CompanionFx {
               this.cues.push({ cue: 'bark', x: a.x });
             }
           }
-          lift = Math.abs(Math.sin(time * 26)) * 0.07;
-          tilt = Math.sin(time * 26) * 0.05;
+          const ph = time * 17;
+          lift = Math.max(0, Math.sin(ph)) * 0.08;
+          tilt = Math.sin(ph + 0.6) * 0.1;
           a.pawsT -= dt;
           if (a.pawsT <= 0 && a.mode !== 'hidden') {
             a.pawsT = 0.85;
@@ -242,27 +293,12 @@ export class CompanionFx {
           }
           break;
         }
-        case 'leap': {
-          const k = Math.min(1, a.t / LEAP_S);
-          a.x = a.from + (a.to - a.from) * k;
-          lift = Math.sin(k * Math.PI) * 0.95 + k * 0.35;
-          tilt = (0.45 - k * 0.7) * a.dir;
-          if (k >= 1) {
-            a.mode = 'bounce';
-            a.t = 0;
-            a.from = a.x;
-            a.to = a.x - a.dir * 1.3;
-            a.barks = 0;
-            this.fx.spark('gold', a.x + a.dir * 0.2, 0.9, -0.3, 40);
-            this.fx.spark('crimson', a.x + a.dir * 0.2, 0.9, -0.3, 40);
-          }
-          break;
-        }
         case 'bounce': {
+          // knocked back off the target: a short backward arc down to the floor, feet first
           const k = Math.min(1, a.t / BOUNCE_S);
           a.x = a.from + (a.to - a.from) * k;
-          lift = 0.35 * (1 - k) + Math.sin(k * Math.PI) * 0.45;
-          tilt = -a.dir * 0.3 * (1 - k);
+          lift = LEAP_PEAK * (1 - k) * (1 - k) + Math.sin(k * Math.PI) * 0.25;
+          tilt = -0.35 * (1 - k);
           if (k >= 1) {
             this.fx.spark('dust', a.x, 0.05, Z, 10);
             a.t = 0;
@@ -323,14 +359,24 @@ export class CompanionFx {
       m.position.set(a.x, lift + (h * squash) / 2, Z);
       // the run pose faces right in the source art; the front-facing stand pose is never mirrored
       m.scaling.set(showRun ? a.dir : 1, squash, 1);
+      // positive tilt = nose up (the side sprite faces +x before mirroring)
       m.rotation.z = showRun ? tilt * a.dir : tilt;
+      a.shadow.isVisible = visible;
+      if (visible) {
+        const air = Math.min(1, lift / 0.9);
+        a.shadow.position.set(a.x, 0.015, Z + 0.1);
+        a.shadow.scaling.set(1 - air * 0.45, 1 - air * 0.45, 1);
+        a.shadow.visibility = 1 - air * 0.6;
+      }
       // crimson and gold energy while he is on the attack
-      const charged = visible && a.energised && (a.mode === 'run' || a.mode === 'leap');
+      const charged = visible && a.energised && (a.mode === 'run' || a.mode === 'impact');
       a.glow.isVisible = charged;
+      a.glow.visibility = 0.7;
       if (charged) {
-        a.glow.position.set(a.x, lift + a.profile.height * 0.5, Z + 0.05);
-        const s = 1 + Math.sin(time * 18) * 0.12;
+        a.glow.position.set(a.x - a.dir * a.profile.height * 0.25, lift + a.profile.height * 0.5, Z + 0.05);
+        const s = 1 + Math.sin(time * 18) * 0.08;
         a.glow.scaling.set(s, s, s);
+        a.glow.rotation.z = tilt * a.dir;
         a.sparkT -= dt;
         if (a.sparkT <= 0) {
           a.sparkT = 0.035;
@@ -346,5 +392,6 @@ export class CompanionFx {
     for (const t of this.textures.values()) t.dispose();
     this.textures.clear();
     this.glowMat.dispose();
+    this.shadowMat.dispose();
   }
 }

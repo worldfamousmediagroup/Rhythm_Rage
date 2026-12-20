@@ -392,7 +392,7 @@ export interface CompanionProfile {
   role: string;
   /** Matches ProjectileData.visual of the assist. */
   visual: string;
-  /** Sprite images (paths relative to BASE_URL): side-on run pose facing right, and a front-facing standing pose. */
+  /** Sprite images (paths relative to BASE_URL): a side-profile running/leaping pose facing right, and a front-facing standing pose. */
   sprites: { run: string; stand: string };
   /** Height in metres on screen. */
   height: number;
