@@ -319,7 +319,7 @@ export class GameApp {
           if (vm?.voice) audio.fighterLine(vm.voice);
           if (e.moveId === 'finalNoteOffer') {
             audio.play('finaleSting');
-            audio.announce('Deliver Final Judgment!');
+            audio.announce('Now do them dirty!');
           } else if (e.moveId === 'finalNote') {
             audio.play('super');
             audio.setMood('victory');

@@ -17,6 +17,7 @@ import type { FighterDef, WorldBox } from '../combat/types';
 import type { Simulation } from '../combat/simulation';
 import type { Settings } from '../settings/settings';
 import { Btn } from '../combat/types';
+import { buildProp, disposeProp, type BuiltProp } from './finisherProps';
 
 export interface RendererInfo {
   backend: 'WebGPU' | 'WebGL2' | 'WebGL1';
@@ -105,6 +106,8 @@ export class BattleRenderer {
       this.rigKeys = ['', ''];
       const [a, b, c, d] = this.lastFighters;
       this.rigs.forEach((r) => r.dispose());
+      this.webs.forEach((w) => w && disposeProp(w));
+      this.webs = [null, null];
       this.rigs = null;
       this.setFighters(a, b, c, d);
     }
@@ -402,6 +405,30 @@ export class BattleRenderer {
     }
   }
 
+  /** Glowing hair-weave web wrapped around a fighter held by a web move (e.g. Weave Web). */
+  private webs: (BuiltProp | null)[] = [null, null];
+  private webFx(i: number, frames: number, x: number, y: number): void {
+    let w = this.webs[i];
+    if (frames <= 0) {
+      if (w) {
+        disposeProp(w);
+        this.webs[i] = null;
+      }
+      return;
+    }
+    if (!w) {
+      w = this.webs[i] = buildProp(this.scene, 'web', [0.95, 0.72, 0.32]);
+      w.root.scaling.setAll(0.01);
+    }
+    // wraps in over 8 frames, shimmers while held
+    const grow = Math.min(1, (this.time * 60 - (w.root.metadata?.t0 ?? (w.root.metadata = { t0: this.time * 60 }).t0)) / 8);
+    const s = 1.15 * grow;
+    w.root.scaling.set(s, s, s);
+    w.root.position.set(x, y + 1.0, 0);
+    w.root.rotation.y = this.time * 0.8;
+    for (const m of w.mats) m.alpha = 0.55 + 0.3 * Math.sin(this.time * 9) * 0.5 + (frames < 20 ? (frames / 20) * 0.3 - 0.3 : 0);
+  }
+
   /** Home-stage reaction: the arena answers its owner's Rage Mode (energy colour) and Final Judgment (gold). */
   private homeSurge(sim: Simulation, finale?: FinaleState): ArenaSurge | undefined {
     if (finale?.state === 'playing') {
@@ -464,6 +491,7 @@ export class BattleRenderer {
       this.effects.setLegendAura(i, !!f.def.legend);
       this.effects.aura(i, f.rage > 0 || f.buff > 0 ? new Vector3(x, y, 0) : null);
       if (!playing) this.legendFx(sim, i, x, y);
+      this.webFx(i, !playing && f.webbed > 0 ? f.webbed : 0, x, y);
     });
 
     const so = sim.superFreezeOwner;

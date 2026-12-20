@@ -1061,7 +1061,8 @@ export class Simulation {
     }
     if (m.immobilize && def.state === 'hitstun') {
       def.stun = Math.max(def.stun, m.immobilize);
-      def.escapable = true;
+      def.escapable = !m.web;
+      if (m.web) def.webbed = def.stun;
       this.events.push({ type: 'ability', player: att.idx, moveId: m.id, kind: 'bind' });
     }
     if (m.pull !== undefined && !def.airborne) {
@@ -1102,6 +1103,7 @@ export class Simulation {
     if (f.rage > 0) f.rage--;
     if (f.buff > 0) f.buff--;
     if (f.bound > 0) f.bound--;
+    if (f.webbed > 0) f.webbed = f.state === 'hitstun' || f.state === 'airHit' ? f.webbed - 1 : 0;
     if (f.invulnTimer > 0) f.invulnTimer--;
     for (const k in f.cooldowns) if (f.cooldowns[k] > 0) f.cooldowns[k]--;
     if (f.state !== 'blockstun' && f.state !== 'block') {

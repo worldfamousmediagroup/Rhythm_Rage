@@ -269,30 +269,35 @@ export class AudioEngine {
     const pan = (x / STAGE_HALF_WIDTH) * 0.6;
     switch (s) {
       case 'hitLight':
-        this.impact('light', t, 0.85 * k, pan, 0.15);
+        this.impact('light', t, 1.0 * k, pan, 0.2);
         break;
-      case 'hitHeavy':
-        this.impact('heavy', t, 1.0 * k, pan, 0.3);
+      case 'hitHeavy': // bone-crushing contact, a sub drop you feel and a tail that rings through the arena
+        this.impact('heavy', t, 1.25 * k, pan, 0.45);
+        this.tone(t, 78, 0.38, out, { endFreq: 34, gain: 0.55 * k });
+        this.noise(t, 0.5, this.reverbSend, { freq: 260, gain: 0.35 * k });
         break;
       case 'impact': // super hits: heavy contact plus a deep boom underneath
-        this.impact('heavy', t, 1.0 * k, pan, 0.45);
-        this.impact('slam', t + 0.01, 0.55 * k, pan, 0.4);
-        this.tone(t, 60, 0.5, out, { endFreq: 32, gain: 0.5 * k });
+        this.impact('heavy', t, 1.3 * k, pan, 0.6);
+        this.impact('slam', t + 0.01, 0.9 * k, pan, 0.5);
+        this.tone(t, 60, 0.8, out, { endFreq: 28, gain: 0.85 * k });
+        this.noise(t, 1.0, this.reverbSend, { freq: 220, gain: 0.55 * k });
         break;
       case 'counter':
+        this.impact('heavy', t, 0.9, pan, 0.4);
         this.tone(t, 880, 0.18, out, { type: 'triangle', gain: 0.25 });
         this.tone(t + 0.05, 1320, 0.2, out, { type: 'triangle', gain: 0.2 });
         break;
       case 'block':
-        this.impact('block', t, 0.8, pan, 0.1);
+        this.impact('block', t, 1.0, pan, 0.15);
         break;
       case 'perfect': // a clean parry still has contact under the chime
         this.impact('block', t, 0.55, pan, 0.1);
         this.tone(t, 1567, 0.25, out, { type: 'triangle', gain: 0.25 });
         this.tone(t, 2093, 0.35, this.reverbSend, { type: 'sine', gain: 0.25 });
         break;
-      case 'whiff':
-        this.noise(t, 0.12, out, { type: 'bandpass', freq: 900, q: 2, gain: 0.12, attack: 0.04 });
+      case 'whiff': // a sharp swoosh through the air
+        this.noise(t, 0.16, out, { type: 'bandpass', freq: 1100, q: 1.6, gain: 0.3, attack: 0.05 });
+        this.noise(t + 0.03, 0.12, out, { type: 'bandpass', freq: 600, q: 1.4, gain: 0.18, attack: 0.04 });
         break;
       case 'jump':
         this.noise(t, 0.08, out, { freq: 400, gain: 0.12 });
@@ -312,6 +317,8 @@ export class AudioEngine {
         this.impact('block', t + 0.05, 0.5, -pan, 0.1);
         break;
       case 'ko':
+        this.impact('heavy', t, 1.4, pan, 0.8);
+        this.impact('slam', t + 0.02, 1.1, pan, 0.7);
         this.tone(t, 70, 1.2, out, { endFreq: 30, gain: 1 });
         this.noise(t, 1.0, this.reverbSend, { freq: 300, gain: 0.6 });
         this.tone(t, 55, 1.6, this.reverbSend, { type: 'sawtooth', gain: 0.15, endFreq: 40 });
@@ -328,7 +335,8 @@ export class AudioEngine {
         this.tone(t, 440, 0.4, this.reverbSend, { type: 'sine', endFreq: 220, gain: 0.25 });
         break;
       case 'guardBreak':
-        this.impact('heavy', t, 0.9, pan, 0.4);
+        this.impact('heavy', t, 1.2, pan, 0.5);
+        this.impact('block', t, 1.0, pan, 0.3);
         this.noise(t, 0.4, out, { freq: 2000, q: 0.5, gain: 0.6 });
         this.tone(t, 300, 0.5, out, { type: 'square', endFreq: 80, gain: 0.2 });
         break;

@@ -159,7 +159,7 @@ function Practice() {
         <div className="info-style">{cur.r.name} · FINAL JUDGMENT</div>
         <p className="bio">{s.desc}</p>
         <div className="fn-cmd-big" data-testid="fn-practice-command">{commandText(s.command)}</div>
-        <p className="hint">→ means toward your opponent. Enter it after the match-deciding K.O. while DELIVER FINAL JUDGMENT! is on screen.</p>
+        <p className="hint">→ means toward your opponent. Enter it after the match-deciding K.O. while NOW DO THEM DIRTY! is on screen.</p>
         <div className="fn-actions">
           <button className="chip on" onClick={() => startPractice(cur.r.id)} data-testid="fn-practice-start">PRACTICE</button>
           <button className="chip" onClick={() => startPractice(cur.r.id, s)} data-testid="fn-preview">PREVIEW CINEMATIC</button>

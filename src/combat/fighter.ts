@@ -52,6 +52,8 @@ export class Fighter {
   bound = 0;
   /** Held by an immobilize effect: the current hitstun can be shortened by pressing buttons. */
   escapable = false;
+  /** Frames left wrapped in a web (render hint; the hold itself is hitstun). */
+  webbed = 0;
   /** Overthrow Mode activations this match (not reset between rounds). */
   overthrowUses = 0;
   /** Revenge Breaker used this round. */
@@ -185,6 +187,7 @@ export class Fighter {
     this.buff = 0;
     this.bound = 0;
     this.escapable = false;
+    this.webbed = 0;
     this.revengeUsed = false;
     this.invulnTimer = 0;
     this.cooldowns = {};

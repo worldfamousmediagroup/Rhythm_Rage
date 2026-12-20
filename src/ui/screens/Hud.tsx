@@ -20,7 +20,10 @@ export function Hud() {
   const [a, b] = sim.fighters;
   const now = performance.now();
   const timer = sim.timerSeconds;
-  const callouts = s.callouts.filter((c) => now - c.t < (c.kind === 'big' ? 1600 : c.kind === 'quote' ? 3200 : CALLOUT_MS));
+  const live = s.callouts.filter((c) => now - c.t < (c.kind === 'big' ? 1600 : c.kind === 'quote' ? 3200 : CALLOUT_MS));
+  // Only the newest big callout shows: "FIGHT!" replaces "ROUND 2" instead of landing on top of it.
+  const lastBig = live.filter((c) => c.kind === 'big').at(-1);
+  const callouts = live.filter((c) => c.kind !== 'big' || c === lastBig);
   const training = s.opts.mode === 'training';
   const touch = useTouchDevice();
   const showTouch = touch && !s.paused && sim.phase !== 'matchOver';
@@ -242,7 +245,7 @@ function superLabel(player: number): string {
   return combo.map((b) => labels[b] ?? `B${b}`).join(' + ');
 }
 
-/** DELIVER FINAL JUDGMENT!: countdown, the winner's command (with progress) and the Stage Finale when the arena has one. */
+/** NOW DO THEM DIRTY!: countdown, the winner's command (with progress) and the Stage Finale when the arena has one. */
 function FinalePrompt() {
   const s = app.session!;
   const fin = s.finale;
@@ -251,7 +254,7 @@ function FinalePrompt() {
   const who = s.opts.mode === 'versus' ? `P${fin.winner + 1} · ` : '';
   return (
     <div className="finale-prompt" data-testid="final-note-prompt">
-      <div className="fp-title">DELIVER FINAL JUDGMENT!</div>
+      <div className="fp-title">NOW DO THEM DIRTY!</div>
       {left !== null && <div className="fp-timer" data-testid="final-note-timer">{left}</div>}
       {fin.script && (
         <div className="fp-cmd" data-testid="final-note-command">

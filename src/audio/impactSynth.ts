@@ -114,7 +114,7 @@ function finish(x: Float32Array, sr: number, drive: number, peak = 0.9): Float32
   return x;
 }
 
-export const IMPACT_LENGTH: Record<ImpactKind, number> = { light: 0.16, heavy: 0.3, block: 0.14, slam: 0.5 };
+export const IMPACT_LENGTH: Record<ImpactKind, number> = { light: 0.22, heavy: 0.45, block: 0.16, slam: 0.6 };
 
 /** Render one variant of a contact sound as mono samples in [-1, 1]. */
 export function renderImpact(kind: ImpactKind, sr: number, seed: number): Float32Array {
@@ -126,37 +126,39 @@ export function renderImpact(kind: ImpactKind, sr: number, seed: number): Float3
       noiseLayer(out, sr, r, { gain: v(0.5, 0.7), tau: 0.0035 }, 'highpass', v(2200, 3200), 0.7);
       noiseLayer(out, sr, r, { gain: v(1.6, 2.1), tau: v(0.014, 0.02) }, 'bandpass', v(900, 1300), 0.9);
       noiseLayer(out, sr, r, { gain: v(0.9, 1.1), tau: v(0.018, 0.024) }, 'lowpass', v(300, 380), 0.7);
-      thumpLayer(out, sr, { gain: v(0.4, 0.5), tau: v(0.018, 0.024) }, v(150, 175), 0.65, 0.02);
-      crunchLayer(out, sr, r, 3, 0.015, 0.25);
+      thumpLayer(out, sr, { gain: v(0.75, 0.9), tau: v(0.025, 0.032) }, v(130, 150), 0.55, 0.02);
+      thumpLayer(out, sr, { gain: 0.45, tau: 0.05 }, v(70, 80), 0.7, 0.04); // sub punch
+      crunchLayer(out, sr, r, 5, 0.02, 0.35);
       reflections(out, sr, [[v(0.011, 0.016), 0.18], [v(0.023, 0.03), 0.1]]);
-      biquad(out, sr, 'highpass', 75, 0.7);
-      return finish(out, sr, 0.6);
+      biquad(out, sr, 'highpass', 40, 0.7);
+      return finish(out, sr, 1.4);
     case 'heavy': // strong punch / kick: deep body hit, cloth and bone crunch, a bit of room
       noiseLayer(out, sr, r, { gain: v(0.6, 0.8), tau: 0.005 }, 'highpass', v(1800, 2600), 0.7);
       noiseLayer(out, sr, r, { gain: v(1.8, 2.3), tau: v(0.026, 0.036) }, 'bandpass', v(650, 900), 0.8);
       noiseLayer(out, sr, r, { gain: v(1.3, 1.6), tau: v(0.035, 0.045) }, 'lowpass', v(220, 300), 0.7);
-      thumpLayer(out, sr, { gain: v(0.75, 0.9), tau: v(0.04, 0.055) }, v(115, 135), 0.55, 0.03);
-      crunchLayer(out, sr, r, 9, 0.045, 0.45);
+      thumpLayer(out, sr, { gain: v(1.1, 1.3), tau: v(0.055, 0.07) }, v(100, 120), 0.5, 0.03);
+      thumpLayer(out, sr, { gain: 0.9, tau: v(0.11, 0.14) }, v(52, 60), 0.65, 0.06); // deep sub boom
+      crunchLayer(out, sr, r, 16, 0.06, 0.7); // bone crunch
       noiseLayer(out, sr, r, { gain: 0.12, tau: 0.06, attack: 0.01, delay: 0.01 }, 'highpass', 3500, 0.6); // cloth swish tail
-      reflections(out, sr, [[v(0.013, 0.018), 0.25], [v(0.027, 0.034), 0.16], [v(0.045, 0.055), 0.08]]);
-      biquad(out, sr, 'highpass', 55, 0.7);
-      return finish(out, sr, 1.2);
+      reflections(out, sr, [[v(0.013, 0.018), 0.3], [v(0.027, 0.034), 0.2], [v(0.045, 0.055), 0.12], [v(0.08, 0.1), 0.07]]);
+      biquad(out, sr, 'highpass', 32, 0.7);
+      return finish(out, sr, 2.6);
     case 'block': // forearm / guard: padded leather smack, short and dull, no skin crack
       noiseLayer(out, sr, r, { gain: v(1.6, 2.0), tau: v(0.01, 0.014) }, 'bandpass', v(1300, 1700), 1.4);
       noiseLayer(out, sr, r, { gain: v(0.7, 0.9), tau: v(0.02, 0.028) }, 'lowpass', v(400, 520), 0.8);
       thumpLayer(out, sr, { gain: v(0.35, 0.45), tau: v(0.025, 0.035) }, v(210, 250), 0.7, 0.02);
       crunchLayer(out, sr, r, 2, 0.01, 0.15);
       reflections(out, sr, [[v(0.009, 0.012), 0.15]]);
-      biquad(out, sr, 'highpass', 120, 0.7);
-      return finish(out, sr, 0.4);
+      biquad(out, sr, 'highpass', 90, 0.7);
+      return finish(out, sr, 1.0);
     case 'slam': // body hitting the floor: big low thud, floor rattle
       noiseLayer(out, sr, r, { gain: v(0.9, 1.1), tau: v(0.03, 0.04) }, 'bandpass', v(450, 600), 0.8);
       noiseLayer(out, sr, r, { gain: v(1.6, 2.0), tau: v(0.06, 0.08) }, 'lowpass', v(160, 220), 0.7);
-      thumpLayer(out, sr, { gain: 0.9, tau: v(0.07, 0.09) }, v(75, 88), 0.7, 0.05);
-      crunchLayer(out, sr, r, 14, 0.12, 0.3);
+      thumpLayer(out, sr, { gain: 1.3, tau: v(0.1, 0.13) }, v(62, 72), 0.65, 0.05);
+      crunchLayer(out, sr, r, 22, 0.14, 0.45);
       reflections(out, sr, [[v(0.018, 0.024), 0.3], [v(0.04, 0.05), 0.18], [v(0.07, 0.08), 0.1]]);
-      biquad(out, sr, 'highpass', 45, 0.7);
-      return finish(out, sr, 1.0);
+      biquad(out, sr, 'highpass', 30, 0.7);
+      return finish(out, sr, 2.0);
   }
 }
 

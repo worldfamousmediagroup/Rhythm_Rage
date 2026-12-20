@@ -107,6 +107,8 @@ export interface MoveData {
   bind?: number;
   /** On a clean hit: the defender is held helpless for this many frames; every button press takes ESCAPE_PER_PRESS off. */
   immobilize?: number;
+  /** With immobilize: the defender is wrapped in a web (shown by the renderer) and cannot mash free. */
+  web?: boolean;
   /** Frames before this move can be used again (signature abilities). */
   cooldown?: number;
   /** On a clean hit: the defender is pulled to this distance in front of the attacker (lasso moves). */

@@ -228,7 +228,7 @@ export class MatchSession {
       this.finalePrev = held;
       // A CPU winner performs it sometimes (seeded, so replays match).
       this.finaleCpuWill = !human && (this.autoFinishers || ((this.opts.seed ?? 1337) + this.sim.round * 7 + this.sim.frame) % 2 === 0);
-      this.callout('FINAL JUDGMENT!', 'big', '#D4AF37');
+      this.callout('NOW DO THEM DIRTY!', 'big', '#D4AF37');
       for (const l of this.listeners) l({ type: 'special', player: w, moveId: 'finalNoteOffer', super: false });
       return;
     }
