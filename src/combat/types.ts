@@ -113,8 +113,12 @@ export interface MoveData {
   cooldown?: number;
   /** On a clean hit: the defender is pulled to this distance in front of the attacker (lasso moves). */
   pull?: number;
+  /** Damage as a fraction of the defender's maximum health (replaces `damage`; scaling still applies). */
+  damageFrac?: number;
   /** On a clean hit: the attacker goes straight into this move (scripted sequences, e.g. a lasso into a follow-up). */
   onHit?: string;
+  /** Part of a companion-assist sequence (counts as the companion attack for results and achievements). */
+  companionChain?: boolean;
   /** When this move ends: the attacker goes straight into this move. */
   next?: string;
   /** Recorded voice line played when the move starts (path relative to BASE_URL; render side only). */
@@ -149,6 +153,13 @@ export interface ProjectileData {
   launch?: number;
   /** Render look of the projectile (e.g. 'hat', 'hair'); energy orb by default. */
   visual?: string;
+  /** See MoveData.damageFrac. */
+  damageFrac?: number;
+  /**
+   * Companion assist (e.g. a pet): enters from this far behind the owner (off screen), never takes part in a
+   * Power Clash and cannot be hit or targeted. `followUp`: the owner's move that starts when it lands a clean hit.
+   */
+  companion?: { spawnBehind: number; followUp?: string };
 }
 
 export interface FighterStats {
@@ -209,6 +220,8 @@ export interface MoveMap {
   abilityHeal?: string;
   /** Special + Throw: temporary power-up ability. */
   abilityBuff?: string;
+  /** Down + Special + Throw: companion assist (checked before abilityBuff). */
+  assist?: string;
 }
 
 /** Per-fighter Rage Mode transformation. */
@@ -305,6 +318,8 @@ export interface FighterDef {
   tuning?: FighterTuning;
   archetype?: string;
   legend?: LegendProfile;
+  /** A non-fighting companion that can be called in (render, audio and profile data; the sim uses moveMap.assist). */
+  companion?: CompanionProfile;
   /** Display ratings on a 0-100+ scale (legendary fighters). */
   ratings?: { overall: number; attributes: Record<string, number> };
   /** Secret fighter: hidden on the select screen until unlocked. */
@@ -366,5 +381,25 @@ export type SimEvent =
   | { type: 'revengeBreak'; player: number; x: number; y: number }
   | { type: 'clash'; phase: 'start' | 'end'; x: number; y: number; winner?: number | null }
   | { type: 'catch'; player: number }
+  | { type: 'companion'; phase: 'enter' | 'hit' | 'blocked'; player: number; x: number }
   | { type: 'escape'; player: number }
   | { type: 'pull'; attacker: number; defender: number };
+
+/** A companion (e.g. a pet) that runs in for an assist, can join entrances and celebrates wins. It cannot be hit. */
+export interface CompanionProfile {
+  name: string;
+  /** Profile line, e.g. "Loyal companion". */
+  role: string;
+  /** Matches ProjectileData.visual of the assist. */
+  visual: string;
+  /** Sprite images (paths relative to BASE_URL): side-on run pose facing right, and a front-facing standing pose. */
+  sprites: { run: string; stand: string };
+  /** Height in metres on screen. */
+  height: number;
+  /** 0..1: chance the companion joins the round-one entrance. */
+  entranceChance: number;
+  /** Text shown with the victory celebration. */
+  victoryText?: string;
+  /** Secret achievement for winning a match with the companion attack as the final blow. */
+  achievement?: { id: string; name: string; desc: string };
+}

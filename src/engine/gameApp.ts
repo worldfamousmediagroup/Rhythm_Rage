@@ -5,7 +5,7 @@ import { DEFAULT_KEYS_P1, DEFAULT_KEYS_P2, sanitizeKeyBindings, sanitizePadBindi
 import { audio, type Sfx } from '../audio/audioEngine';
 import { MatchSession, type MatchOptions } from '../game-modes/matchSession';
 import { loadSettings, saveSettings, type Settings } from '../settings/settings';
-import { applyCreatorUnlock, loadProgress, recordArcadeWin, recordFinisher, recordMatch, saveProgress, type Progress } from '../progression/progression';
+import { applyCreatorUnlock, loadProgress, recordArcadeWin, recordFinisher, recordMatch, recordAchievement, hasAchievement, wonWithCompanion, saveProgress, type Progress } from '../progression/progression';
 import { arcadeAdvance, arcadeContinue, arcadeResult, buildLadder, newRun, type ArcadeRun } from '../game-modes/arcade';
 import { ARENAS, RANDOM_ARENA } from '../data/arenas';
 import { CREATOR_PACK, creatorUnlocked, isCreator } from '../data/fighters/creator';
@@ -30,7 +30,10 @@ export class GameApp {
   progress: Progress = loadProgress();
   session: MatchSession | null = null;
   screen: Screen = 'loading';
-  lastResult: { earned: number; winner: number | null; unlock?: 'streak' | 'challengeDone' | 'unlocked' } | null = null;
+  lastResult: { earned: number; winner: number | null; unlock?: 'streak' | 'challengeDone' | 'unlocked'; achievement?: { name: string; desc: string } } | null = null;
+  /** The last blow each player took this round (for 'won with ...' achievements). */
+  private lastBlow: ({ attacker: number; moveId: string } | null)[] = [null, null];
+  private koBlow: { attacker: number; moveId: string } | null = null;
   disconnectNotice: string | null = null;
   /** Short-lived "controller connected / disconnected" toast. */
   padNotice: string | null = null;
@@ -50,6 +53,8 @@ export class GameApp {
   private pauseHeld = false;
   private showcase: [FighterDef, FighterDef] = [PLAYABLE[0], PLAYABLE[1]];
   private resultRecorded = false;
+  /** False while a winner's companion celebrates (the results screen waits for it). */
+  resultsReady = false;
   devTools = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true';
   frameMs = 16.7;
 
@@ -129,6 +134,7 @@ export class GameApp {
       }
       r.renderBattle(s.paused ? 0 : dt, s.sim, alpha, s.finale);
       // sounds, vibration and announcer lines cued by Final Judgment timeline
+      for (const c of r.companions.cues.splice(0)) audio.play(c.cue, 1, c.x);
       for (const c of r.finaleCues.splice(0)) {
         if (c.kind === 'sound' && c.name) audio.play(c.name as Sfx);
         else if (c.kind === 'announce' && c.name) audio.announce(c.name);
@@ -232,7 +238,10 @@ export class GameApp {
     this.wireEvents(s);
     this.session = s;
     this.resultRecorded = false;
+    this.resultsReady = false;
     this.lastResult = null;
+    this.lastBlow = [null, null];
+    this.koBlow = null;
     this.renderer!.setArena(opts.arena ?? 'underground');
     this.renderer!.setFighters(opts.p1, opts.costumes[0], opts.p2, opts.costumes[1]);
     this.renderer!.showHitboxes = false;
@@ -248,6 +257,7 @@ export class GameApp {
     s.onEvent((e) => {
       switch (e.type) {
         case 'hit': {
+          this.lastBlow[e.defender] = { attacker: e.attacker, moveId: e.moveId };
           const heavy = e.damage >= 70;
           audio.play(e.super ? 'impact' : heavy ? 'hitHeavy' : 'hitLight', Math.min(1.2, 0.6 + e.damage / 150), e.x);
           if (e.counter) audio.play('counter');
@@ -314,9 +324,25 @@ export class GameApp {
         case 'guardBreak':
           audio.play('guardBreak');
           break;
+        case 'companion':
+          r().companionEvent(s.sim, e.phase, e.player, e.x);
+          if (e.phase === 'hit') {
+            audio.play('boom', 0.8);
+            r().effects.shockwave(e.x, [1, 0.7, 0.25], 2.2);
+            r().camera.shake(0.08);
+          }
+          break;
         case 'special': {
-          const vm = s.sim.fighters[e.player].def.moves[e.moveId];
-          if (vm?.voice) audio.fighterLine(vm.voice);
+          const caller = s.sim.fighters[e.player].def;
+          const vm = caller.moves[e.moveId];
+          if (e.moveId === caller.moveMap.assist) {
+            // companion call: whistle, then the shout
+            audio.play('whistle');
+            if (vm?.voice) {
+              const line = vm.voice;
+              setTimeout(() => audio.fighterLine(line), 520);
+            }
+          } else if (vm?.voice) audio.fighterLine(vm.voice);
           if (e.moveId === 'finalNoteOffer') {
             audio.play('finaleSting');
             audio.announce('Now do them dirty!');
@@ -354,12 +380,14 @@ export class GameApp {
           audio.announce('Fight!');
           break;
         case 'ko':
+          this.koBlow = this.lastBlow[e.loser];
           audio.play('ko');
           audio.announce(e.perfect ? 'Knockout! Perfect!' : 'Knockout!');
           audio.cheer();
           r().camera.shake(0.12);
           break;
         case 'timeout':
+          this.koBlow = null;
           audio.announce('Time!');
           break;
         case 'matchEnd':
@@ -384,6 +412,17 @@ export class GameApp {
   private recordResult(): void {
     const s = this.session!;
     this.resultRecorded = true;
+    const wDef = s.sim.matchWinner === null ? null : s.sim.fighters[s.sim.matchWinner].def;
+    if (wDef?.companion) {
+      this.resultsReady = false;
+      const match = s;
+      setTimeout(() => {
+        if (this.session === match) {
+          this.resultsReady = true;
+          this.emit();
+        }
+      }, 2600);
+    } else this.resultsReady = true;
     if (s.opts.mode === 'training') return;
     const me = s.sim.fighters[0];
     const w = s.sim.matchWinner;
@@ -409,13 +448,20 @@ export class GameApp {
       unlock = u.event;
     }
     if (s.finale.performed && s.finale.human && s.finale.script) progress = recordFinisher(progress, s.finale.script.id);
+    // secret achievement: the match-deciding blow was the player's companion assist
+    let achievement: { name: string; desc: string } | undefined;
+    const ach = me.def.companion?.achievement;
+    if (ach && w === 0 && this.koBlow?.attacker === 0 && wonWithCompanion(me.def, this.koBlow.moveId) && !hasAchievement(progress, ach.id)) {
+      progress = recordAchievement(progress, ach.id);
+      achievement = { name: ach.name, desc: ach.desc };
+    }
     if (this.arcade?.state === 'fighting') {
       this.arcade = arcadeResult(this.arcade, w === 0);
       if (w === 0) progress = recordArcadeWin(progress, this.arcade.fighter, this.arcade.state === 'cleared');
     }
     this.progress = progress;
     saveProgress(progress);
-    this.lastResult = { earned, winner: w, unlock };
+    this.lastResult = { earned, winner: w, unlock, achievement };
     this.emit();
   }
 
@@ -493,7 +539,10 @@ export class GameApp {
   rematch(): void {
     if (!this.session) return;
     this.session.rematch();
+    this.lastBlow = [null, null];
+    this.koBlow = null;
     this.resultRecorded = false;
+    this.resultsReady = false;
     this.lastResult = null;
     audio.resume();
     audio.setMood('fight');

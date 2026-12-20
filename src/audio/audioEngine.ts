@@ -45,7 +45,9 @@ export type Sfx =
   | 'hitLight' | 'hitHeavy' | 'counter' | 'block' | 'perfect' | 'whiff' | 'jump' | 'land' | 'dash' | 'throw' | 'tech'
   | 'ko' | 'super' | 'special' | 'projectile' | 'guardBreak' | 'menuMove' | 'menuConfirm' | 'menuBack' | 'rage' | 'meter' | 'impact'
   // Final Judgment cinematic sounds (all synthesised, original)
-  | 'boom' | 'bass' | 'whoosh' | 'chime' | 'zap' | 'snap' | 'slash' | 'choir' | 'finaleSting';
+  | 'boom' | 'bass' | 'whoosh' | 'chime' | 'zap' | 'snap' | 'slash' | 'choir' | 'finaleSting'
+  // companion assist (synthesised; the bark is a placeholder until a real recording is supplied)
+  | 'whistle' | 'bark' | 'paws';
 
 export type MusicMood = 'off' | 'menu' | 'select' | 'fight' | 'intense' | 'rage' | 'victory';
 
@@ -367,6 +369,24 @@ export class AudioEngine {
         this.tone(t, 41, 0.9, out, { endFreq: 30, gain: 0.9 * k });
         this.tone(t, 82, 0.6, out, { type: 'square', endFreq: 55, gain: 0.12 * k });
         this.noise(t, 0.5, this.reverbSend, { freq: 140, gain: 0.35 });
+        break;
+      case 'whistle': // a sharp two-note call: up, then down
+        this.tone(t, 1500, 0.2, out, { endFreq: 2700, gain: 0.22, attack: 0.03 });
+        this.tone(t + 0.28, 2300, 0.38, out, { endFreq: 1150, gain: 0.22, attack: 0.02 });
+        this.tone(t, 1500, 0.7, this.reverbSend, { endFreq: 1900, gain: 0.08 });
+        break;
+      case 'bark': // small-dog bark: a harsh voiced burst with a breathy edge (synthesised stand-in)
+        this.tone(t, 760, 0.13, out, { type: 'sawtooth', endFreq: 430, gain: 0.3 * k, attack: 0.008 });
+        this.tone(t, 1520, 0.1, out, { type: 'square', endFreq: 900, gain: 0.07 * k, attack: 0.008 });
+        this.noise(t, 0.11, out, { type: 'bandpass', freq: 1500, q: 1.6, gain: 0.35 * k, attack: 0.005 });
+        this.noise(t, 0.35, this.reverbSend, { type: 'bandpass', freq: 1200, q: 1.2, gain: 0.12 * k });
+        break;
+      case 'paws': // quick light footsteps with a click of claws
+        for (let n = 0; n < 7; n++) {
+          const at = t + n * 0.105 + (n % 2) * 0.02;
+          this.noise(at, 0.035, out, { type: 'lowpass', freq: 380, gain: 0.32 * k, attack: 0.002 });
+          this.noise(at + 0.004, 0.012, out, { type: 'highpass', freq: 5200, gain: 0.07 * k, attack: 0.001 });
+        }
         break;
       case 'whoosh':
         this.noise(t, 0.45, out, { type: 'bandpass', freq: 700, q: 1.2, gain: 0.3, attack: 0.2 });

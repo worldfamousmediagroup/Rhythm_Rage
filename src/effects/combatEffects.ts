@@ -201,12 +201,13 @@ export class CombatEffects {
   }
 
   /** Sync projectile visuals with the sim. */
-  projectiles(list: { owner?: number; x: number; y: number; vx: number; data: { box: { y: number; h: number }; visual?: string } }[], t: number, goldOwner?: (owner: number) => boolean): void {
+  projectiles(list: { owner?: number; x: number; y: number; vx: number; data: { box: { y: number; h: number }; visual?: string; companion?: unknown } }[], t: number, goldOwner?: (owner: number) => boolean): void {
     if (!this.goldProjMat) {
       this.goldProjMat = this.projMat.clone('projGold');
       this.goldProjMat.emissiveColor = new Color3(1, 0.72, 0.2);
     }
-    const rings = list.filter((p) => p.data.visual !== 'hat' && p.data.visual !== 'weave');
+    // companions draw themselves (CompanionFx)
+    const rings = list.filter((p) => p.data.visual !== 'hat' && p.data.visual !== 'weave' && !p.data.companion);
     while (this.projPool.length < rings.length) {
       const ring = MeshBuilder.CreateTorus('proj', { diameter: 0.6, thickness: 0.09, tessellation: 24 }, this.scene);
       ring.material = this.projMat;

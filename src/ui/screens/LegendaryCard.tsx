@@ -3,6 +3,7 @@ import type { CreatorPack } from '../../data/fighters/creator';
 import type { CreatorProgress } from '../../progression/progression';
 import { ARENAS } from '../../data/arenas';
 import { DIFFICULTIES } from '../../ai/cpu';
+import { CompanionBadge } from '../CompanionBadge';
 
 /** Premium select-screen card for the legendary creator fighter (locked, exhibition and unlocked states). */
 export function LegendaryCard({ pack, def, unlocked, exhibition, progress, costume, onCostume }: {
@@ -69,6 +70,7 @@ export function LegendaryCard({ pack, def, unlocked, exhibition, progress, costu
                   <b>HOME ARENA</b> {arena.name}
                 </div>
               )}
+              {d.companion && <CompanionBadge c={d.companion} />}
               <div className="lc-costumes">
                 {d.costumes.map((c, ci) => (
                   <button key={c.id} className={`costume-btn ${costume === ci ? 'on' : ''}`} onClick={() => onCostume(ci)}>

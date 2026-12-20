@@ -180,3 +180,20 @@ export function recordArcadeWin(p: Progress, fighter: string, cleared: boolean):
   const cur = p.arcade[fighter] ?? { wins: 0, clears: 0 };
   return { ...p, arcade: { ...p.arcade, [fighter]: { wins: cur.wins + 1, clears: cur.clears + (cleared ? 1 : 0) } } };
 }
+
+/** Secret achievements are kept in `unlocks` under this prefix. */
+export const achievementKey = (id: string) => 'achievement:' + id;
+
+export function hasAchievement(p: Progress, id: string): boolean {
+  return !!p.unlocks[achievementKey(id)];
+}
+
+export function recordAchievement(p: Progress, id: string): Progress {
+  return { ...p, unlocks: { ...p.unlocks, [achievementKey(id)]: true } };
+}
+
+/** True when the blow that decided the match was the winner's companion assist (the companion's own hit or its follow-up). */
+export function wonWithCompanion(winner: { moves: Record<string, { companionChain?: boolean }>; companion?: unknown }, finalBlowMoveId: string | undefined): boolean {
+  if (!winner.companion || !finalBlowMoveId) return false;
+  return finalBlowMoveId === 'companion' || !!winner.moves[finalBlowMoveId]?.companionChain;
+}

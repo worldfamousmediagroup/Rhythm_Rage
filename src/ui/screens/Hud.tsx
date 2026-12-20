@@ -62,7 +62,12 @@ export function Hud() {
       {s.finale.state === 'playing' && <FinaleText />}
       {training && <TrainingPanel />}
       {!touch && <div className="hud-hint">ESC / START: PAUSE</div>}
-      {showTouch && <TouchControls superReady={a.meter >= SUPER_COST} />}
+      {showTouch && (
+        <TouchControls
+          superReady={a.meter >= SUPER_COST}
+          assist={a.def.companion && a.def.moveMap.assist ? { label: a.def.companion.name, ready: !(a.cooldowns[a.def.moveMap.assist] > 0) } : undefined}
+        />
+      )}
     </div>
   );
 }
@@ -100,6 +105,20 @@ function PlayerBar({ f, side, label }: { f: Fighter; side: 'left' | 'right'; lab
   );
 }
 
+/** Companion assist status beside the meter: ready, or seconds left on its cooldown. */
+function CompanionReady({ f }: { f: Fighter }) {
+  const c = f.def.companion;
+  const id = f.def.moveMap.assist;
+  if (!c || !id) return null;
+  const left = Math.ceil((f.cooldowns[id] ?? 0) / 60);
+  return (
+    <span className={`companion-cd ${left > 0 ? '' : 'on'}`} data-testid="companion-cd" title={`${c.name}: Down + Special + Throw`}>
+      <img src={import.meta.env.BASE_URL + c.sprites.stand} alt="" />
+      {left > 0 ? `${left}s` : c.name.toUpperCase()}
+    </span>
+  );
+}
+
 /**
  * SUPER METER: fills as you hit, block and take damage. Each half is one super; when it reaches the first notch
  * the bar glows gold, "SUPER READY" flashes with the button to press, and a chime plays.
@@ -126,6 +145,7 @@ function MeterBar({ f, side, canRage, player, human }: { f: Fighter; side: 'left
           </span>
         )}
         {f.buff > 0 && <span className="ready buff">POWERED UP</span>}
+        <CompanionReady f={f} />
       </div>
       <div className="super-bar">
         <div className="super-fill" style={{ width: `${pct}%` }} />

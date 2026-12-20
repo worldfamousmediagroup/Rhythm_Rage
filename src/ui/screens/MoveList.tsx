@@ -17,7 +17,7 @@ const SLOT_INPUT: Record<keyof MoveMap, Tok[]> = {
   exP: ['fwd', 'Special', 'LP'], exK: ['fwd', 'Special', 'LK'],
   counterP: ['Block', 'LP'], counterK: ['Block', 'LK'],
   crownBreaker: ['HP', 'HK'],
-  abilityHeal: ['Block', 'Special'], abilityBuff: ['Special', 'Throw'],
+  abilityHeal: ['Block', 'Special'], abilityBuff: ['Special', 'Throw'], assist: ['down', 'Special', 'Throw'],
   super: ['Super'],
 };
 
@@ -71,6 +71,7 @@ const SECTIONS: { title: string; slots: (keyof MoveMap)[] }[] = [
   { title: 'THROWS', slots: ['throw', 'throwB'] },
   { title: 'COUNTERS', slots: ['counterP', 'counterK'] },
   { title: 'LEGENDARY ABILITIES (1 METER LEVEL, ONCE PER ROUND)', slots: ['abilityHeal', 'abilityBuff'] },
+  { title: 'COMPANION ASSIST (NO METER, 25 S COOLDOWN)', slots: ['assist'] },
 ];
 
 /** Frame advantage on block (positive = attacker recovers first). */
@@ -163,7 +164,7 @@ export function MoveList({ def, onBack }: { def: FighterDef; onBack: () => void 
                         <td>{m.active}</td>
                         <td>{m.recovery}</td>
                         <td>{onBlock(m)}</td>
-                        <td>{m.projectile ? m.projectile.damage : m.counter ? def.moves[m.counter.followUp]?.damage : m.hits ? `${m.damage}×${m.hits}` : m.damage}</td>
+                        <td>{m.projectile?.damageFrac ? `${Math.round((m.projectile.damageFrac + (def.moves[m.projectile.companion?.followUp ?? '']?.damageFrac ?? 0) + (def.moves[def.moves[m.projectile.companion?.followUp ?? '']?.next ?? '']?.damageFrac ?? 0)) * 100)}% HP` : m.projectile ? m.projectile.damage : m.counter ? def.moves[m.counter.followUp]?.damage : m.hits ? `${m.damage}×${m.hits}` : m.damage}</td>
                         <td className="ml-notes">{detail(m)}</td>
                       </tr>
                     );

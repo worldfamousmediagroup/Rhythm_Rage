@@ -1,3 +1,5 @@
+import { CompanionBadge } from '../CompanionBadge';
+import { hasAchievement } from '../../progression/progression';
 import { useEffect, useState } from 'react';
 import { app } from '../../engine/gameApp';
 import { useMenuNav } from '../hooks';
@@ -56,6 +58,9 @@ export function FightersScreen({ onBack }: { onBack: () => void }) {
               <div className="info-sig">
                 SIGNATURE SUPER: <b>{r.def.signature}</b>
               </div>
+              {r.def.companion && (
+                <CompanionBadge c={r.def.companion} achieved={!!r.def.companion.achievement && hasAchievement(app.progress, r.def.companion.achievement.id)} />
+              )}
               <Stats stats={r.def.stats} />
               <button className="chip" onClick={() => setMoves(true)}>
                 VIEW MOVE LIST

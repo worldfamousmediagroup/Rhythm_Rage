@@ -40,7 +40,10 @@ const DEAD = 0.32; // of the radius
  * the thumb lands), the attack buttons on the right, and a pause button. Multi-touch: hold block with
  * one finger while pressing a direction with the other, or SP + a punch for a special.
  */
-export function TouchControls({ superReady }: { superReady: boolean }) {
+/** Down + Special + Throw in one press: a companion assist. */
+const ASSIST_BITS = Btn.Down | Btn.Special | Btn.Throw;
+
+export function TouchControls({ superReady, assist }: { superReady: boolean; assist?: { label: string; ready: boolean } }) {
   const stickBits = useRef(0);
   const btnBits = useRef(0);
   const stickPtr = useRef<number | null>(null);
@@ -157,6 +160,19 @@ export function TouchControls({ superReady }: { superReady: boolean }) {
           </button>
         ))}
       </div>
+      {assist && (
+        <button
+          type="button"
+          className={`touch-btn touch-assist ${assist.ready ? 'ready' : ''} ${held & Btn.Throw && held & Btn.Down ? 'held' : ''}`}
+          data-testid="touch-assist"
+          onPointerDown={btnDown(ASSIST_BITS)}
+          onPointerUp={btnUp}
+          onPointerCancel={btnUp}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {assist.label.toUpperCase()}
+        </button>
+      )}
       <button
         type="button"
         className="touch-pause"

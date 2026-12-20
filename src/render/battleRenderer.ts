@@ -12,6 +12,7 @@ import { buildArena, type Arena } from '../arenas';
 import type { ArenaSurge } from '../arenas/underground';
 import { FightCamera, type CameraMode } from '../camera/fightCamera';
 import { CombatEffects } from '../effects/combatEffects';
+import { CompanionFx } from '../effects/companionFx';
 import type { AnimInput } from '../animations/poses';
 import type { FighterDef, WorldBox } from '../combat/types';
 import type { Simulation } from '../combat/simulation';
@@ -63,6 +64,7 @@ export class BattleRenderer {
     this.scene.environmentTexture = createStudioEnvironment(this.scene);
     this.arena = buildArena(this.arenaId, this.scene, settings.graphics);
     this.effects = new CombatEffects(this.scene, settings.graphics === 'low');
+    this.companions = new CompanionFx(this.scene, this.effects, import.meta.env.BASE_URL);
     this.finale = new FinalNoteDirector(this.scene);
     this.applySettings(settings);
     engine.onContextLostObservable.add(() => (this.contextLost = true));
@@ -149,6 +151,8 @@ export class BattleRenderer {
   private lastFighters: [FighterDef, number, FighterDef, number] | null = null;
   setFighters(d1: FighterDef, c1: number, d2: FighterDef, c2: number): void {
     this.lastFighters = [d1, c1, d2, c2];
+    this.companions.setOwners([d1.companion, d2.companion]);
+    this.companionStage = { round: 0, intro: false, victory: false, frame: 0 };
     const k1 = `${d1.id}:${c1}`;
     // Mirror match: give P2 the alternate costume automatically.
     if (d1.id === d2.id && c1 === c2) c2 = (c2 + 1) % d2.costumes.length;
@@ -243,6 +247,7 @@ export class BattleRenderer {
     this.effects.aura(0, null);
     this.effects.aura(1, null);
     this.effects.projectiles([], this.time);
+    this.companions.update(dt, this.time, []);
     this.effects.dimBackground(0);
     this.hideDebug();
     this.scene.render();
@@ -374,6 +379,10 @@ export class BattleRenderer {
         fx.shockwave(hx, [1, 0.75, 0.25], 2);
         this.camera.shake(0.06);
         break;
+      case 'companion-call': // the whistle: a crimson-and-gold flare at the caller's raised hand
+        fx.spark('gold', x + f.facing * 0.35, y + 1.95, -0.2, 26);
+        fx.spark('crimson', x + f.facing * 0.35, y + 1.95, -0.2, 18);
+        break;
       case 'sonic-wave':
         // a red-and-gold sound blast: three rings rolling out from the fighter
         fx.shockwave(x + f.facing * 0.4, [1, 0.12, 0.1], 5.5);
@@ -402,6 +411,40 @@ export class BattleRenderer {
         break;
       default:
         break;
+    }
+  }
+
+  /** Companion assists (e.g. a pet that runs in): sprites, energy trail, entrance and victory moments. */
+  companions: CompanionFx;
+  private companionStage = { round: 0, intro: false, victory: false, frame: 0 };
+
+  /** Sim companion event: the target is the other fighter. */
+  companionEvent(sim: Simulation, phase: 'enter' | 'hit' | 'blocked', player: number, x: number): void {
+    this.companions.event(phase, player, x, sim.fighters[1 - player].x);
+  }
+
+  private companionStageUpdate(sim: Simulation, pos: { x: number; y: number }[], finalePlaying: boolean): void {
+    const st = this.companionStage;
+    if (sim.frame < st.frame) {
+      // a rematch restarted the same session
+      st.round = 0;
+      st.victory = false;
+    }
+    st.frame = sim.frame;
+    if (sim.round !== st.round) {
+      st.round = sim.round;
+      st.intro = false;
+      this.companions.roundReset();
+    }
+    if (sim.phase === 'intro' && sim.round === 1 && !st.intro) {
+      st.intro = true;
+      for (let i = 0; i < 2; i++) this.companions.entrance(i, pos[i].x, sim.fighters[i].facing, Math.random());
+    }
+    if (sim.phase === 'fight') for (let i = 0; i < 2; i++) this.companions.leave(i);
+    const w = sim.matchWinner;
+    if (sim.phase === 'matchOver' && w !== null && !finalePlaying && !st.victory && this.companions.has(w)) {
+      st.victory = true;
+      this.companions.victory(w, pos[w].x, sim.fighters[w].facing);
     }
   }
 
@@ -502,6 +545,8 @@ export class BattleRenderer {
     this.hype = Math.max(0.15, this.hype - dt * 0.15);
     this.arena.update(this.time, (this.time * 1.6) % 1, Math.min(1, this.hype), this.homeSurge(sim, finale));
     this.effects.projectiles(sim.projectiles, this.time, (o) => !!sim.fighters[o]?.def.legend);
+    this.companionStageUpdate(sim, pos, playing);
+    this.companions.update(dt, this.time, sim.projectiles);
     this.effects.tick(dt);
     if (this.showHitboxes) this.drawDebug(sim);
     else this.hideDebug();
@@ -576,6 +621,7 @@ export class BattleRenderer {
 
   dispose(): void {
     this.rigs?.forEach((r) => r.dispose());
+    this.companions.dispose();
     this.effects.dispose();
     this.finale.dispose();
     this.arena.dispose();

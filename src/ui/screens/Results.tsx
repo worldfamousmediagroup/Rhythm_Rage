@@ -79,6 +79,12 @@ export function Results({ onCharacterSelect }: { onCharacterSelect: () => void }
                 +{app.lastResult.earned} CROWN POINTS
               </div>
             )}
+            {app.lastResult?.achievement && (
+              <div className="unlock-note achievement-note" data-testid="achievement-note">
+                SECRET ACHIEVEMENT UNLOCKED: {app.lastResult.achievement.name.toUpperCase()}
+                <small>{app.lastResult.achievement.desc}</small>
+              </div>
+            )}
             {app.lastResult?.unlock && CREATOR_PACK && (
               <div className="unlock-note" data-testid="unlock-note">
                 {app.lastResult.unlock === 'streak' && `${CREATOR_PACK.unlock.challengeName.toUpperCase()}: ${app.progress.creator.streak} / ${CREATOR_PACK.unlock.streak} WINS`}

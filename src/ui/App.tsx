@@ -95,7 +95,7 @@ export function App() {
         <>
           <Hud />
           {a.session.paused && <PauseMenu />}
-          {a.session.sim.phase === 'matchOver' && <Results onCharacterSelect={() => app.go('select')} />}
+          {a.session.sim.phase === 'matchOver' && a.resultsReady && <Results onCharacterSelect={() => app.go('select')} />}
         </>
       )}
       {screen === 'arcade' && <ArcadeScreen />}

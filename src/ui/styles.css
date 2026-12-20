@@ -566,3 +566,16 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
   .menu-left .logo { height: 138px; transform: scale(0.62); }
   .menu-item { padding: 3px 18px 3px 22px; margin: 1px 0; }
 }
+
+/* companion (e.g. a fighter's pet) in profiles */
+.companion-badge{display:flex;align-items:center;gap:10px;margin:8px 0;padding:6px 10px;border:1px solid rgba(212,175,55,.45);border-radius:8px;background:linear-gradient(90deg,rgba(200,16,46,.18),rgba(212,175,55,.08));font-size:13px;letter-spacing:.04em}
+.companion-badge img{height:58px;width:auto;filter:drop-shadow(0 0 6px rgba(212,175,55,.5))}
+.companion-badge b{color:#d4af37;margin-right:4px}
+.companion-sub{opacity:.75;font-size:11px;margin-top:2px}
+.achievement-note small{display:block;opacity:.75;font-size:.75em;margin-top:2px}
+.companion-cd{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:10px;opacity:.55;letter-spacing:.06em}
+.companion-cd img{height:16px;width:auto}
+.companion-cd.on{opacity:1;color:#d4af37}
+.touch-btn.touch-assist{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 244px);width:96px;height:40px;border-radius:20px;font-size:12px;pointer-events:auto;opacity:.6}
+.touch-btn.touch-assist.ready{opacity:1;border-color:rgba(212,175,55,.8);color:#ffd98a;box-shadow:0 0 12px rgba(200,16,46,.6)}
+@media (max-height: 430px){.touch-btn.touch-assist{bottom:calc(env(safe-area-inset-bottom) + 212px);height:34px}}

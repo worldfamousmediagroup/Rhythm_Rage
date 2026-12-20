@@ -433,6 +433,13 @@ export class Simulation {
       buf.consume(Btn.Special);
       return m;
     }
+    if (mm.assist && buf.isHeld(Btn.Down) && buf.buffered(Btn.Throw, fr) && (buf.isHeld(Btn.Special) || buf.buffered(Btn.Special, fr))) {
+      const m = f.def.moves[mm.assist];
+      buf.consume(Btn.Throw);
+      buf.consume(Btn.Special);
+      if (!m || this.onCooldown(f, m) || this.projectiles.some((p) => p.owner === f.idx && p.alive && p.data.companion)) return null;
+      return m;
+    }
     if (mm.abilityBuff && buf.buffered(Btn.Throw, fr) && (buf.isHeld(Btn.Special) || buf.buffered(Btn.Special, fr))) {
       const m = usable(mm.abilityBuff);
       buf.consume(Btn.Throw);
@@ -587,7 +594,11 @@ export class Simulation {
           this.events.push({ type: 'ability', player: f.idx, moveId: m.id });
         }
         if (m.projectile && f.moveFrame === m.startup + 1) {
-          const px = f.x + f.facing * 0.8;
+          const comp = m.projectile.companion;
+          const px = comp
+            ? Math.max(-C.STAGE_HALF_WIDTH - 0.9, Math.min(C.STAGE_HALF_WIDTH + 0.9, f.x - f.facing * comp.spawnBehind))
+            : f.x + f.facing * 0.8;
+          if (comp) this.events.push({ type: 'companion', phase: 'enter', player: f.idx, x: px });
           this.projectiles.push({
             owner: f.idx, x: px, y: f.y, vx: m.projectile.speed * f.facing,
             life: m.projectile.life, data: m.projectile, alive: true, stale: f.moveStale,
@@ -868,7 +879,7 @@ export class Simulation {
     for (let i = 0; i < live.length; i++)
       for (let j = i + 1; j < live.length; j++) {
         const p = live[i], q = live[j];
-        if (p.owner !== q.owner && p.alive && q.alive && overlaps(this.projBox(p), this.projBox(q)) && this.phase === 'fight') {
+        if (p.owner !== q.owner && p.alive && q.alive && !p.data.companion && !q.data.companion && overlaps(this.projBox(p), this.projBox(q)) && this.phase === 'fight') {
           const a = p.owner === 0 ? p : q, b = a === p ? q : p;
           this.clash = { a, b, frames: C.CLASH_FRAMES, presses: [0, 0], lastCount: [-99, -99], x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 + 1 };
           this.events.push({ type: 'clash', phase: 'start', x: this.clash.x, y: this.clash.y });
@@ -888,12 +899,24 @@ export class Simulation {
         const att = this.fighters[p.owner];
         const last = p.hitCount >= maxHits;
         const asMove: MoveData = {
-          id: 'projectile', name: 'Projectile', kind: 'special', anim: '', startup: 0, active: 1, recovery: 0,
+          id: p.data.companion ? 'companion' : 'projectile', name: 'Projectile', kind: 'special', anim: '', startup: 0, active: 1, recovery: 0,
           damage: p.data.damage, chip: p.data.chip, hitstun: p.data.hitstun, blockstun: p.data.blockstun, hitstop: p.data.hitstop,
           pushback: p.data.pushback, level: 'mid', hitbox: p.data.box, meterGain: 10, guardDamage: p.data.guardDamage, bind: p.data.bind,
           immobilize: p.data.immobilize, knockdown: last ? p.data.knockdown : undefined, launch: last ? p.data.launch : undefined,
+          damageFrac: p.data.damageFrac,
         };
         this.applyStrike(att, def, asMove, def.state === 'attack' && def.movePhase !== 'recovery', p.x, p.y + p.data.box.y + p.data.box.h / 2, Math.sign(p.vx) as 1 | -1, p.stale ?? 0);
+        const comp = p.data.companion;
+        if (comp) {
+          const clean = def.state !== 'blockstun' && def.state !== 'block';
+          this.events.push({ type: 'companion', phase: clean ? 'hit' : 'blocked', player: p.owner, x: p.x });
+          // the owner follows up when free (not hit, not mid-attack)
+          const free = att.state === 'idle' || att.state === 'walkF' || att.state === 'walkB' || att.state === 'crouch' || (att.state === 'attack' && att.movePhase === 'recovery');
+          if (clean && comp.followUp && free && att.def.moves[comp.followUp]) {
+            this.startMove(att, att.def.moves[comp.followUp]);
+            att.moveConnected = true;
+          }
+        }
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.alive);
@@ -983,6 +1006,7 @@ export class Simulation {
   }
 
   private applyStrike(att: Fighter, def: Fighter, m: MoveData, wasAttacking: boolean, hx: number, hy: number, dirOverride?: 1 | -1, staleOverride?: number): void {
+    if (m.damageFrac) m = { ...m, damage: Math.round(def.maxHealth * m.damageFrac) };
     const dir = dirOverride ?? att.facing;
     // anti-spam: a move repeated over and over does less and builds less meter
     const stale = m.kind === 'super' ? 0 : staleOverride ?? att.moveStale;
