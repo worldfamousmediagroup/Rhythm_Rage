@@ -15,6 +15,9 @@ import { loadPersonalPack } from '../personal/personalPack';
 import type { FighterDef } from '../combat/types';
 import { RAGE_HEALTH_THRESHOLD } from '../combat/constants';
 
+/** The royal hall behind the menus and the character select. */
+export const SHOWCASE_ARENA = 'throne-room';
+
 export type Screen = 'loading' | 'title' | 'menu' | 'select' | 'battle' | 'fighters' | 'settings' | 'credits' | 'balance' | 'owner' | 'finishers' | 'arcade';
 
 type Listener = () => void;
@@ -189,6 +192,7 @@ export class GameApp {
     if (screen === 'menu' || screen === 'title' || screen === 'fighters' || screen === 'settings' || screen === 'credits' || screen === 'balance' || screen === 'owner' || screen === 'finishers') {
       this.endSession();
       audio.setMood('menu');
+      this.renderer?.setArena(SHOWCASE_ARENA);
       this.renderer?.setFighters(this.showcase[0], 0, this.showcase[1], 0);
     }
     if (screen === 'select') {
@@ -506,6 +510,7 @@ export const app = new GameApp();
 
 if (app.devTools && typeof window !== 'undefined') {
   (window as unknown as { __rr: GameApp }).__rr = app;
+  (window as unknown as { __rrAudio: typeof audio }).__rrAudio = audio;
 }
 
 /** "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)" -> "Xbox Wireless Controller". */

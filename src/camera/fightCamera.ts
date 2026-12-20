@@ -48,12 +48,14 @@ export class FightCamera {
     let desiredTarget: Vector3;
     const k = 1 - Math.exp(-dt * 6);
     if (this.mode === 'menu') {
-      const a = opts.time * 0.15;
-      desiredPos = new Vector3(Math.sin(a) * 6.5, 1.9 + Math.sin(opts.time * 0.3) * 0.3, -Math.cos(a) * 6.5 + 1);
-      desiredTarget = new Vector3(0, 1.2, 0.6);
+      // a slow sweep in front of the fighters, keeping the throne and its crown in the shot behind them
+      const a = Math.sin(opts.time * 0.11) * 0.45;
+      desiredPos = new Vector3(Math.sin(a) * 7.2, 1.7 + Math.sin(opts.time * 0.23) * 0.25, -Math.cos(a) * 7.2 + 0.6);
+      desiredTarget = new Vector3(Math.sin(a) * -0.6, 2.2, 3);
     } else if (this.mode === 'select') {
-      desiredPos = new Vector3(0, 1.45, -4.6);
-      desiredTarget = new Vector3(0, 1.1, 0);
+      // tilted up a little so the throne and its crown show between the fighter art
+      desiredPos = new Vector3(0, 1.5, -4.6);
+      desiredTarget = new Vector3(0, 2.15, 0);
     } else {
       const mx = (opts.x1 + opts.x2) / 2;
       const sep = Math.abs(opts.x1 - opts.x2);

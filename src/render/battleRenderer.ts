@@ -32,7 +32,7 @@ export class BattleRenderer {
   readonly camera: FightCamera;
   readonly backend: RendererInfo['backend'];
   arena: Arena;
-  private arenaId = 'underground';
+  private arenaId = 'throne-room';
   effects: CombatEffects;
   rigs: [CharacterView, CharacterView] | null = null;
   /** Bumped whenever the fighter pair changes, so late model loads are discarded. */

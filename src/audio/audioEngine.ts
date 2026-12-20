@@ -19,6 +19,14 @@ export function pickTrack(count: number, last: number, rand: () => number = Math
 }
 
 const isFightMood = (m: MusicMood) => m === 'fight' || m === 'intense' || m === 'rage';
+const isThemeMood = (m: MusicMood) => m === 'menu' || m === 'select';
+
+/**
+ * Optional main theme looped through the menus: the owner's own track, configured in the git-ignored
+ * src/private/theme.ts (absent in a public clone, where the synth groove plays instead).
+ */
+const themeFound = import.meta.glob<{ file: string; title: string }>('../private/theme.ts', { eager: true, import: 'MAIN_THEME' });
+export const MAIN_THEME: { file: string; title: string } | null = Object.values(themeFound)[0] ?? null;
 
 /**
  * Procedural audio: every sound effect and the soundtrack are synthesised at
@@ -87,6 +95,10 @@ export class AudioEngine {
   volumes = { master: 0.8, music: 0.6, sfx: 0.9, announcer: 0.9, crowd: 0.6 };
   announcerVoice = true;
   private voiceSrc: AudioBufferSourceNode | null = null;
+  private themeBus!: GainNode;
+  private themeSrc: AudioBufferSourceNode | null = null;
+  private themeGain: GainNode | null = null;
+  private themeToken = 0;
 
   get ready(): boolean {
     return !!this.ctx && this.ctx.state === 'running';
@@ -109,6 +121,8 @@ export class AudioEngine {
       this.musicFilter.frequency.value = 18000;
       this.musicBus = ctx.createGain();
       this.musicBus.connect(this.musicFilter).connect(this.master);
+      this.themeBus = ctx.createGain();
+      this.themeBus.connect(this.master);
       this.sfxBus = ctx.createGain();
       this.sfxBus.connect(this.master);
       this.crowdBus = ctx.createGain();
@@ -129,6 +143,7 @@ export class AudioEngine {
       this.applyVolumes();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (isThemeMood(this.mood)) this.startTheme();
   }
 
   applyVolumes(): void {
@@ -136,6 +151,7 @@ export class AudioEngine {
     const v = this.volumes;
     this.master.gain.value = v.master;
     this.musicBus.gain.value = v.music * 0.55;
+    this.themeBus.gain.value = v.music * 0.7;
     this.sfxBus.gain.value = v.sfx;
     this.crowdBus.gain.value = v.crowd;
     this.annBus.gain.value = v.announcer;
@@ -484,6 +500,8 @@ export class AudioEngine {
     if (m === this.mood) return;
     this.mood = m;
     if (!this.ctx) return;
+    if (isThemeMood(m)) this.startTheme();
+    else this.stopTheme(m === 'off' ? 0.4 : 1.2);
     const now = this.ctx.currentTime;
     if (this.trackSrc) {
       if (isFightMood(m)) {
@@ -545,6 +563,52 @@ export class AudioEngine {
       this.trackStartedAt = performance.now();
       this.trackError = null;
     });
+  }
+
+  /** Loops the main theme (keeps playing, without restarting, while moving between menu screens). */
+  private startTheme(): void {
+    const ctx = this.ctx;
+    if (!ctx || !MAIN_THEME || this.themeSrc) return;
+    const token = ++this.themeToken;
+    void this.loadTrack(MAIN_THEME.file).then((buf) => {
+      if (!buf || token !== this.themeToken || !this.ctx || this.themeSrc || !isThemeMood(this.mood)) return;
+      const now = this.ctx.currentTime;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(1, now + 1.5);
+      g.connect(this.themeBus);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(g);
+      src.start(now);
+      this.themeSrc = src;
+      this.themeGain = g;
+    });
+  }
+
+  private stopTheme(fade = 1): void {
+    this.themeToken++;
+    const src = this.themeSrc;
+    const g = this.themeGain;
+    this.themeSrc = null;
+    this.themeGain = null;
+    if (!src || !g || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    g.gain.cancelScheduledValues(now);
+    g.gain.setValueAtTime(g.gain.value, now);
+    g.gain.linearRampToValueAtTime(0, now + fade);
+    try {
+      src.stop(now + fade + 0.05);
+    } catch {
+      /* already stopped */
+    }
+    src.onended = () => g.disconnect();
+  }
+
+  /** True while the main theme is playing (tests / debugging). */
+  get themePlaying(): boolean {
+    return !!this.themeSrc;
   }
 
   stopFightTrack(fade = 0.5): void {
@@ -615,6 +679,7 @@ export class AudioEngine {
     const out = this.musicBus;
     const full = m === 'fight' || m === 'intense' || m === 'rage';
     if (full && this.trackSrc) return; // a fight beat is playing
+    if (this.themeSrc && isThemeMood(m)) return; // the main theme is playing
     const swing = s % 2 === 1 ? sd * 0.16 : 0;
     const tt = t + swing;
     // Keys (Rhodes-like) on beats 1 and the "and" of 2

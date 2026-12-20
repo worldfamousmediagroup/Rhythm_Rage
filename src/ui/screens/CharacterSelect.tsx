@@ -1,6 +1,6 @@
 import { overallRating } from '../../data/rating';
 import { useEffect, useMemo, useState } from 'react';
-import { app } from '../../engine/gameApp';
+import { app, SHOWCASE_ARENA } from '../../engine/gameApp';
 import { useMenuNav } from '../hooks';
 import { Portrait } from '../Portrait';
 import { ROSTER, PLAYABLE, SELECTABLE, rosterArt } from '../../data/fighters';
@@ -54,10 +54,12 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
     app.previewFighters(a, costumes[0], b, costumes[1]);
   }, [phase, hoveredDef, picks, costumes]);
 
-  // Show the highlighted stage behind the select screen (only stages that exist).
+  // The throne room stands behind fighter picking; once both are picked, the chosen stage is previewed instead.
+  const choosingStage = phase === 'options' || phase === 'vs';
   useEffect(() => {
-    if (ARENAS[arena].playable && ARENAS[arena].id !== RANDOM_ARENA) app.previewArena(ARENAS[arena].id);
-  }, [arena]);
+    const id = ARENAS[arena].id;
+    app.previewArena(choosingStage && ARENAS[arena].playable && id !== RANDOM_ARENA ? id : SHOWCASE_ARENA);
+  }, [arena, choosingStage]);
 
   // `k` is the tile to pick (a click or tap passes its own tile, so touch screens without hover pick the right fighter).
   const pick = (k = cursor, swapSide?: 0 | 1) => {
@@ -190,7 +192,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
 
   return (
     <div className="select-screen" data-testid="character-select">
-      <SelectBackdrop arenaId={ARENAS[arena].id} />
+      {choosingStage && <SelectBackdrop arenaId={ARENAS[arena].id} />}
       <StageArt def={picks[0] ?? (phase === 'p1' ? hoveredDef ?? null : null)} side="left" picked={!!picks[0]} />
       <StageArt def={picks[1] ?? (phase === 'p2' ? hoveredDef ?? null : null)} side="right" picked={!!picks[1]} />
       <div className="select-header">
@@ -405,13 +407,9 @@ export function Stats({ stats, overall }: { stats: FighterStats; overall?: numbe
   );
 }
 
-/**
- * Painted backdrop behind the select screen: the picked painted arena, or The King's Chamber while the arena is
- * Random. A built-in 3D arena (or a clone without the private art pack) shows the live 3D preview instead.
- */
+/** Painted backdrop behind the stage options, when the chosen arena is one of the painted ones. */
 function SelectBackdrop({ arenaId }: { arenaId: string }) {
-  const painted = BACKDROP_ARENAS.find((a) => a.id === arenaId)
-    ?? (arenaId === RANDOM_ARENA ? BACKDROP_ARENAS.find((a) => a.id === 'the-kings-chamber') ?? BACKDROP_ARENAS[0] : undefined);
+  const painted = BACKDROP_ARENAS.find((a) => a.id === arenaId);
   if (!painted) return null;
   return <div key={painted.id} className="select-backdrop" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}${painted.image})` }} data-testid="select-backdrop" />;
 }
