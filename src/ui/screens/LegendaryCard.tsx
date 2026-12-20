@@ -32,7 +32,7 @@ export function LegendaryCard({ pack, def, unlocked, exhibition, progress, costu
           <div className="lc-alias">{d.alias?.toUpperCase()}</div>
           <div className="lc-title">{d.title.toUpperCase()}</div>
           <div className="lc-ovr">
-            <b>{d.ratings?.overall ?? 100}</b> OVR · <span>{pack.card.classification}</span>
+            <span>{pack.card.classification}</span>
           </div>
           <div className="lc-status" data-testid="legend-status">
             {unlocked
@@ -47,7 +47,6 @@ export function LegendaryCard({ pack, def, unlocked, exhibition, progress, costu
                 <div key={k} className="lc-r">
                   <span>{k.toUpperCase()}</span>
                   <i style={{ width: `${Math.min(100, v)}%` }} />
-                  <b>{v}</b>
                 </div>
               ))}
             </div>

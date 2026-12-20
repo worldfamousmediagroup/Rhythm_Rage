@@ -403,7 +403,7 @@ export class MatchSession {
         if (e.moveId === 'rage') {
           const d = this.sim.fighters[e.player].def;
           const named = d.rageMode?.displayRating !== undefined;
-          this.callout(named ? d.rageMode!.name.toUpperCase() : 'OVERTHROW MODE', named ? 'big' : side(e.player), '#FF3030', named ? `OVERTHROW · ${d.rageMode!.displayRating} OVR` : 'NOTHING LEFT TO LOSE');
+          this.callout(named ? d.rageMode!.name.toUpperCase() : 'OVERTHROW MODE', named ? 'big' : side(e.player), '#FF3030', named ? 'OVERTHROW MODE' : 'NOTHING LEFT TO LOSE');
           const q = pickLine(d.quotes?.rage, this.sim.frame);
           if (q) this.callout(`“${q}”`, 'quote', '#F5F5F7', d.name);
         }

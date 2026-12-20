@@ -115,7 +115,7 @@ function MeterBar({ f, side, canRage, player, human }: { f: Fighter; side: 'left
         {canRage && <span className="ready rage">OVERTHROW READY</span>}
         {f.rage > 0 && (
           <span className="ready rage pulse">
-            {f.def.rageMode?.displayRating ? `OVERTHROW · ${f.def.rageMode.displayRating} OVR` : 'OVERTHROW MODE'}
+            {f.def.rageMode?.name ? `OVERTHROW · ${f.def.rageMode.name.toUpperCase()}` : 'OVERTHROW MODE'}
           </span>
         )}
         {f.buff > 0 && <span className="ready buff">POWERED UP</span>}

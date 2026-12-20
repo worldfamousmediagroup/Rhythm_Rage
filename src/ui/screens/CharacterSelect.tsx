@@ -1,4 +1,3 @@
-import { overallRating } from '../../data/rating';
 import { useEffect, useMemo, useState } from 'react';
 import { app, SHOWCASE_ARENA } from '../../engine/gameApp';
 import { useMenuNav } from '../hooks';
@@ -252,7 +251,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
           <div className="info-sig">
             SIGNATURE: <b>{showDef.signature}</b>
           </div>
-          <Stats stats={showDef.stats} overall={overallRating(showDef)} />
+          <Stats stats={showDef.stats} />
           <div className="costume-row">
             COSTUME:{' '}
             {showDef.costumes.map((c, ci) => (
@@ -378,7 +377,7 @@ function OptRow({ label, value, active, onPrev, onNext }: { label: string; value
   );
 }
 
-export function Stats({ stats, overall }: { stats: FighterStats; overall?: number }) {
+export function Stats({ stats }: { stats: FighterStats }) {
   const rows: [string, number][] = [
     ['POWER', stats.power],
     ['SPEED', stats.speed],
@@ -389,11 +388,6 @@ export function Stats({ stats, overall }: { stats: FighterStats; overall?: numbe
   ];
   return (
     <div className="stats">
-      {overall !== undefined && (
-        <div className="stat-ovr" data-testid="stat-ovr">
-          <b>{overall}</b> OVR
-        </div>
-      )}
       {rows.map(([k, v]) => (
         <div className="stat" key={k}>
           <span className="stat-k">{k}</span>
