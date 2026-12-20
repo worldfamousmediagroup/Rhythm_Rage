@@ -5,7 +5,7 @@ import generatedModels from '../characterModels.generated.json';
 import { GRAVITY_X, MISS_VOLTAGE, MOON_PHANTOM, QUEEN_SOLARA, SHADOW_ANGEL, TITAN_SOUL } from './legends';
 
 /**
- * Character registry for the PUBLIC build: RHYTHM & BATTLE.
+ * Character registry for the PUBLIC build: OVERTHROWN.
  *
  * 24 original fictional fighters plus a secret final boss. Only fighters whose gameplay is really
  * implemented have a `def`; the rest are shown on the select screen as COMING SOON and cannot be

@@ -15,7 +15,7 @@ export const ARENAS: ArenaInfo[] = [
   { id: 'underground', name: 'The Underground', description: 'Luxury underground nightclub: red and purple neon, DJ booth, smoke, a crowd that reacts to every hit.', playable: true },
   { id: 'studio', name: 'The Recording Studio', description: 'A high-end live room after midnight: oak floor, award records on the walls, and a producer riding the faders behind the glass.', playable: true },
   { id: RANDOM_ARENA, name: 'Random Arena', description: 'A different arena every fight.', playable: true },
-  ...BACKDROP_ARENAS.map((a) => ({ id: a.id, name: a.name, description: 'Painted arena from the Rhythm & Battle arena pack.', playable: true })),
+  ...BACKDROP_ARENAS.map((a) => ({ id: a.id, name: a.name, description: 'Painted arena from the owner arena pack.', playable: true })),
 ];
 
 export function resolveArena(id: string, rand: () => number = Math.random): string {

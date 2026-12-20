@@ -20,7 +20,7 @@ button { font-family: inherit; cursor: pointer; }
 
 /* --------------------------------------------------------- Logo */
 .logo { display: flex; flex-direction: column; align-items: center; transform-origin: center top; }
-.logo svg { width: min(900px, 90vw); height: auto; filter: drop-shadow(0 8px 24px rgba(0,0,0,0.9)); }
+.logo img { width: min(900px, 90vw); height: auto; user-select: none; filter: drop-shadow(0 8px 24px rgba(0,0,0,0.9)); }
 .tagline { font-family: var(--display); letter-spacing: 10px; color: var(--silver); font-size: 20px; margin-top: 8px; text-shadow: 0 0 12px rgba(200,16,46,0.8); }
 
 /* --------------------------------------------------------- Loading / title */
@@ -39,7 +39,7 @@ button { font-family: inherit; cursor: pointer; }
 /* --------------------------------------------------------- Menus */
 .main-menu { position: absolute; inset: 0; display: flex; justify-content: space-between; padding: 30px 60px; background: linear-gradient(90deg, rgba(8,9,13,0.92) 0%, rgba(8,9,13,0.55) 45%, rgba(8,9,13,0.1) 70%, rgba(8,9,13,0.75) 100%); }
 .menu-left { display: flex; flex-direction: column; align-items: flex-start; width: 480px; }
-.menu-left .logo { transform-origin: left top; height: 175px; }
+.menu-left .logo { transform-origin: left top; height: 205px; }
 .menu-list { list-style: none; padding: 0; margin: 8px 0 0 0; width: 100%; }
 .menu-item { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 6px 18px 6px 22px; margin: 3px 0; font-family: var(--display); font-size: 22px; letter-spacing: 3px; color: #9fa2ab; cursor: pointer; transition: all 0.12s; clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%); }
 .menu-item.active { color: var(--platinum); background: linear-gradient(90deg, rgba(200,16,46,0.95), rgba(200,16,46,0.35) 70%, transparent); padding-left: 34px; text-shadow: 0 0 10px rgba(255,48,48,0.8); }

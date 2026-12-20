@@ -166,7 +166,7 @@ export function exportSave(p: Progress): string {
 
 export function importSave(json: string): Progress {
   const parsed = JSON.parse(json);
-  if (typeof parsed !== 'object' || parsed === null || parsed.version !== 1) throw new Error('Not a Rhythm & Battle save file');
+  if (typeof parsed !== 'object' || parsed === null || parsed.version !== 1) throw new Error('Not an Overthrown save file');
   return normalize(parsed);
 }
 

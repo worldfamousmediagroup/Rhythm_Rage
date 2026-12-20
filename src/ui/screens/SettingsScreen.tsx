@@ -229,7 +229,7 @@ function SaveData() {
             const url = URL.createObjectURL(blob);
             const el = document.createElement('a');
             el.href = url;
-            el.download = 'rhythm-and-rage-save.json';
+            el.download = 'overthrown-save.json';
             el.click();
             URL.revokeObjectURL(url);
           }}
