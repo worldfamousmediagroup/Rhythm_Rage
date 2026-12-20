@@ -181,8 +181,9 @@ export function LivingArt({ src, picked, className, testId, reducedMotion }: Pro
     let live = true;
     const img = new Image();
     img.decoding = 'async';
-    // same-origin art loads as before; art served from another origin must allow CORS or we fall back to <img>
-    if (new URL(src, location.href).origin !== location.origin) img.crossOrigin = 'anonymous';
+    // always request CORS (as Babylon does for its textures): a host that redirects assets to another origin
+    // would otherwise hand WebGL a "tainted" image it may not read
+    img.crossOrigin = 'anonymous';
     img.onload = () => {
       const g = gfx.current, canvas = ref.current;
       if (!live || !g || !canvas) return;
