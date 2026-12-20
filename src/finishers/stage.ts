@@ -31,13 +31,13 @@ export const STAGE_FINALES: FinisherScript[] = [
 
 /** Stage Finale concepts from the design, with what each still needs. Shown as planned, never playable. */
 export const PLANNED_STAGE_FINALES: { arena: string; name: string; needs: string }[] = [
-  { arena: 'Underwater Shark Arena', name: 'Glass Impact', needs: 'A modelled aquarium set, glass-crack shader and animated sharks (no such arena yet).' },
-  { arena: 'Brooklyn Rooftop', name: 'Water Tower', needs: 'A 3D water tower prop and splash simulation; the current arena is a flat painted backdrop.' },
-  { arena: 'Brooklyn Sewer', name: 'Flood', needs: 'A 3D sewer set with a water-surface flood animation; the current arena is a flat painted backdrop.' },
-  { arena: 'Independent Hustle Manhattan', name: 'Billboard Knockout', needs: 'A modelled billboard with a light-up sign rig; the current arena is a flat painted backdrop.' },
-  { arena: 'Gold Bank Vault', name: 'Vault Break', needs: 'A vault arena with money and gold-bar props (no such arena yet).' },
-  { arena: 'Private Jet', name: 'Cabin Shockwave', needs: 'A jet cabin arena (no such arena yet).' },
-  { arena: 'Heaven vs. Hell', name: 'Dimensional Portal', needs: 'A split heaven/hell arena (no such arena yet).' },
-  { arena: 'Candlelight Palace', name: 'Candle Storm', needs: 'A palace arena with individually lit candle props (no such arena yet).' },
-  { arena: 'Subway Station', name: 'Last Train', needs: 'A 3D platform with an animated departing carriage; the current arena is a flat painted backdrop.' },
+  { arena: 'The Abyss', name: 'Glass Impact', needs: 'A modelled aquarium set, glass-crack shader and animated sharks; the current arena is a flat painted backdrop.' },
+  { arena: 'Brooklyn After Dark', name: 'Water Tower', needs: 'A 3D water tower prop and splash simulation; the current arena is a flat painted backdrop.' },
+  { arena: 'The Underworld', name: 'Flood', needs: 'A 3D sewer set with a water-surface flood animation; the current arena is a flat painted backdrop.' },
+  { arena: 'Empire Square', name: 'Billboard Knockout', needs: 'A modelled billboard with a light-up sign rig; the current arena is a flat painted backdrop.' },
+  { arena: 'The Royal Vault', name: 'Vault Break', needs: 'A vault arena with money and gold-bar props; the current arena is a flat painted backdrop.' },
+  { arena: 'Flight of the Fallen', name: 'Cabin Shockwave', needs: 'A jet cabin arena; the current arena is a flat painted backdrop.' },
+  { arena: 'Heaven\'s Betrayal', name: 'Dimensional Portal', needs: 'A split heaven/hell arena; the current arena is a flat painted backdrop.' },
+  { arena: 'Cathedral of Flames', name: 'Candle Storm', needs: 'A palace arena with individually lit candle props; the current arena is a flat painted backdrop.' },
+  { arena: 'Forgotten Underground', name: 'Last Train', needs: 'A 3D platform with an animated departing carriage; the current arena is a flat painted backdrop.' },
 ];
