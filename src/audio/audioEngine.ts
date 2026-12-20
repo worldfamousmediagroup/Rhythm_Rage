@@ -18,6 +18,8 @@ export function pickTrack(count: number, last: number, rand: () => number = Math
   return Math.min(i, count - 1);
 }
 
+/** The old R&B-style synth groove no longer plays anywhere. */
+const RETIRED_GROOVE = true;
 const isFightMood = (m: MusicMood) => m === 'fight' || m === 'intense' || m === 'rage';
 const isThemeMood = (m: MusicMood) => m === 'menu' || m === 'select';
 
@@ -678,7 +680,9 @@ export class AudioEngine {
     const m = this.mood;
     const out = this.musicBus;
     const full = m === 'fight' || m === 'intense' || m === 'rage';
-    if (full && this.trackSrc) return; // a fight beat is playing
+    // The R&B-style groove is retired (owner, 2026-12-20): fights have no background beat; menus play the main theme.
+    if (RETIRED_GROOVE) return;
+    if (full && this.trackSrc) return; // a fighter's own theme is playing
     if (this.themeSrc && isThemeMood(m)) return; // the main theme is playing
     const swing = s % 2 === 1 ? sd * 0.16 : 0;
     const tt = t + swing;

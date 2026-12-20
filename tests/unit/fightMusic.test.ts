@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { FIGHT_TRACKS, pickTrack } from '../../src/audio/audioEngine';
 
 describe('fight music', () => {
-  it('lists the 14 owner beats with unique files', () => {
-    expect(FIGHT_TRACKS.length).toBe(14);
-    expect(new Set(FIGHT_TRACKS.map((t) => t.file)).size).toBe(14);
-    for (const t of FIGHT_TRACKS) expect(t.file).toMatch(/^assets\/music\/fight\/[a-z0-9-]+\.mp3$/);
+  it('has no R&B fight beats (retired by the owner)', () => {
+    expect(FIGHT_TRACKS.length).toBe(0);
   });
   it('never repeats the previous track and covers every track', () => {
     const seen = new Set<number>();

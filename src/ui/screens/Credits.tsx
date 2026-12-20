@@ -16,7 +16,7 @@ export function Credits({ onBack }: { onBack: () => void }) {
           Engine: Babylon.js (Apache-2.0) · UI: React (MIT) · Build: Vite (MIT) · Language: TypeScript (Apache-2.0)
         </p>
         <p>All fighters are original fictional characters. No real person&apos;s name, likeness or voice is used.</p>
-        <p>Soundtrack and sound effects are synthesised in real time; no recorded or sampled music is included.</p>
+        <p>Sound effects are synthesised in real time. Fights have no background music; the menus play the main theme where the owner has supplied it.</p>
         <p className="hint">See docs/ASSET_LICENSES.md for the full asset licensing registry.</p>
         <button className="back-btn" onClick={onBack}>
           BACK

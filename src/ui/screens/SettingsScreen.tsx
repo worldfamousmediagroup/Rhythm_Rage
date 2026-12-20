@@ -73,7 +73,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               </Row>
             ))}
             <Toggle label="Announcer voice (uses your system's speech voice)" v={s.announcerVoice} on={(v) => set({ announcerVoice: v })} />
-            <div className="hint">All music and sound effects are generated live in your browser. No recorded music or voice clones are used.</div>
+            <div className="hint">Sound effects are generated live in your browser. Music plays on the menus only. No voice clones are used.</div>
           </div>
         )}
         {TABS[tab] === 'GAMEPLAY' && (
