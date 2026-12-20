@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FIGHT_TRACKS, pickTrack } from '../../src/audio/audioEngine';
+import fightMusic from '../../src/data/fightMusic.json';
 
 describe('fight music', () => {
-  it('has no R&B fight beats (retired by the owner)', () => {
-    expect(FIGHT_TRACKS.length).toBe(0);
+  it('has no R&B fight beats (retired by the owner); only the private fight theme may play', () => {
+    expect(fightMusic).toEqual([]);
+    expect(FIGHT_TRACKS.length).toBeLessThanOrEqual(1);
   });
   it('never repeats the previous track and covers every track', () => {
     const seen = new Set<number>();

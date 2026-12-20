@@ -7,7 +7,10 @@ import announcerLines from '../data/announcerLines.json';
 const ANNOUNCER_LINES = announcerLines as Record<string, string>;
 
 export interface FightTrack { id: string; title: string; file: string }
-export const FIGHT_TRACKS: readonly FightTrack[] = fightMusic as FightTrack[];
+/** The owner's private fight beat (git-ignored src/private/theme.ts), looped through every fight when present. */
+const fightThemeFound = import.meta.glob<FightTrack>('../private/theme.ts', { eager: true, import: 'FIGHT_THEME' });
+const PRIVATE_FIGHT = Object.values(fightThemeFound).filter((t): t is FightTrack => !!t?.file);
+export const FIGHT_TRACKS: readonly FightTrack[] = [...PRIVATE_FIGHT, ...(fightMusic as FightTrack[])];
 
 /** Pick a random track index, never repeating the previous one when there is a choice. */
 export function pickTrack(count: number, last: number, rand: () => number = Math.random): number {

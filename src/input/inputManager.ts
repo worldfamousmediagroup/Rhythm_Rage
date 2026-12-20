@@ -25,6 +25,19 @@ export class InputManager {
   /** Escape tapped since the last pause poll (a tap shorter than one frame must still pause). */
   private pauseTap = false;
   private anyPress: { code: string; shift: boolean } | null = null;
+  /** On-screen touch controls (player 1): buttons held now, and buttons tapped since the last sim step. */
+  private touchHeld = 0;
+  private touchTap = 0;
+
+  /** Touch controls: set the held buttons (direction pad + action buttons) for player 1. */
+  setTouch(bits: InputBits): void {
+    this.touchTap |= bits & ~this.touchHeld;
+    this.touchHeld = bits;
+  }
+  /** Touch pause button. */
+  touchPause(): void {
+    this.pauseTap = true;
+  }
 
   /** Any key / pointer press since the last call (title screen "press any button"). */
   takeAnyPress(): { code: string; shift: boolean } | null {
@@ -120,6 +133,7 @@ export class InputManager {
       if (player === 0 && this.devices[1].kind !== 'keyboard') bits |= this.readKeys(this.keyBindings[0]);
       if (player === 0 && this.devices[1].kind === 'keyboard' && this.devices[1].bindings === 1) bits |= this.readKeys(this.keyBindings[0]);
     }
+    if (player === 0) bits |= this.touchHeld | this.touchTap;
     return cleanSocd(bits);
   }
 
@@ -138,6 +152,7 @@ export class InputManager {
   /** Call after each simulation step: clears taps that were already delivered. */
   endStep(): void {
     this.simLatch.clear();
+    this.touchTap = 0;
   }
 
   readPad(index: number): InputBits {
@@ -222,6 +237,8 @@ export class InputManager {
     this.menuLatch.clear();
     this.simLatch.clear();
     this.pauseTap = false;
+    this.touchHeld = 0;
+    this.touchTap = 0;
   }
 }
 
