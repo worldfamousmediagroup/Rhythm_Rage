@@ -4,7 +4,7 @@ import { app } from '../../engine/gameApp';
 import { audio } from '../../audio/audioEngine';
 import { useFrame } from '../hooks';
 import { Portrait } from '../Portrait';
-import { GUARD_MAX, METER_LEVEL_NAMES, METER_MAX, METER_PER_LEVEL, RAGE_HEALTH_THRESHOLD, SUPER_COST } from '../../combat/constants';
+import { GUARD_MAX, METER_MAX, RAGE_HEALTH_THRESHOLD, SUPER_COST } from '../../combat/constants';
 import type { Fighter } from '../../combat/fighter';
 import { Btn } from '../../combat/types';
 import { keyLabel, PAD_LABELS, padFamily } from '../../input/bindings';
@@ -37,8 +37,8 @@ export function Hud() {
         <PlayerBar f={b} side="right" label={s.opts.mode === 'cpu' ? 'CPU' : s.opts.mode === 'training' ? 'DUMMY' : 'P2'} />
       </div>
       <div className="hud-bottom">
-        <MeterBar f={a} side="left" canRage={sim.canRage(a)} />
-        <MeterBar f={b} side="right" canRage={sim.canRage(b)} />
+        <MeterBar f={a} side="left" canRage={sim.canRage(a)} player={0} human />
+        <MeterBar f={b} side="right" canRage={sim.canRage(b)} player={1} human={s.opts.mode === 'versus'} />
       </div>
       <ComboCounter f={b} side="left" />
       <ComboCounter f={a} side="right" />
@@ -93,15 +93,25 @@ function PlayerBar({ f, side, label }: { f: Fighter; side: 'left' | 'right'; lab
   );
 }
 
-function MeterBar({ f, side, canRage }: { f: Fighter; side: 'left' | 'right'; canRage: boolean }) {
-  const level = Math.floor(f.meter / METER_PER_LEVEL);
-  const partial = (f.meter % METER_PER_LEVEL) / METER_PER_LEVEL;
+/**
+ * SUPER METER: fills as you hit, block and take damage. Each half is one super; when it reaches the first notch
+ * the bar glows gold, "SUPER READY" flashes with the button to press, and a chime plays.
+ */
+function MeterBar({ f, side, canRage, player, human }: { f: Fighter; side: 'left' | 'right'; canRage: boolean; player: number; human: boolean }) {
+  const stocks = Math.floor(f.meter / SUPER_COST);
+  const maxStocks = Math.floor(METER_MAX / SUPER_COST);
   const canSuper = f.meter >= SUPER_COST;
+  const was = useRef(canSuper);
+  useEffect(() => {
+    if (canSuper && !was.current) audio.play('chime');
+    was.current = canSuper;
+  }, [canSuper]);
+  const pct = Math.min(1, f.meter / METER_MAX) * 100;
   return (
-    <div className={`meter ${side}`}>
+    <div className={`meter ${side} ${canSuper ? 'super-ready' : ''}`} data-testid={`super-meter-${side}`}>
       <div className="meter-label">
-        RHYTHM <b className={`lvl lvl${level}`}>{METER_LEVEL_NAMES[level]}</b>
-        {canSuper && <span className="ready">SUPER READY</span>}
+        <span className="super-title">SUPER</span>
+        <b className="super-stock">{stocks}/{maxStocks}</b>
         {canRage && <span className="ready rage">OVERTHROW READY</span>}
         {f.rage > 0 && (
           <span className="ready rage pulse">
@@ -110,13 +120,17 @@ function MeterBar({ f, side, canRage }: { f: Fighter; side: 'left' | 'right'; ca
         )}
         {f.buff > 0 && <span className="ready buff">POWERED UP</span>}
       </div>
-      <div className="meter-cells">
-        {Array.from({ length: METER_MAX / METER_PER_LEVEL }, (_, i) => (
-          <div key={i} className={`cell c${i + 1}`}>
-            <div className="cell-fill" style={{ width: `${i < level ? 100 : i === level ? partial * 100 : 0}%` }} />
-          </div>
+      <div className="super-bar">
+        <div className="super-fill" style={{ width: `${pct}%` }} />
+        {Array.from({ length: maxStocks - 1 }, (_, k) => (
+          <div key={k} className="super-notch" style={{ [side === 'left' ? 'left' : 'right']: `${((k + 1) / maxStocks) * 100}%` }} />
         ))}
       </div>
+      {canSuper && (
+        <div className="super-prompt" data-testid={`super-ready-${side}`}>
+          SUPER READY{human && <> · PRESS <b>{superLabel(player)}</b></>}
+        </div>
+      )}
     </div>
   );
 }

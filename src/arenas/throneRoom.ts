@@ -1,10 +1,11 @@
 import {
-  Color3, Color4, DirectionalLight, DynamicTexture, HemisphericLight, Mesh, MeshBuilder, MirrorTexture, ParticleSystem, Plane, PointLight,
-  Scene, ShadowGenerator, StandardMaterial, Texture, TransformNode, Vector3,
+  Color3, Color4, DirectionalLight, DynamicTexture, HemisphericLight, type Material, Mesh, MeshBuilder, MirrorTexture, ParticleSystem, PBRMaterial,
+  Plane, PointLight, Scene, ShadowGenerator, StandardMaterial, Texture, TransformNode, Vector3,
 } from '@babylonjs/core';
 import { radialTexture, smokeTexture } from '../effects/textures';
 import type { GraphicsQuality } from '../settings/settings';
 import type { Arena } from './underground';
+import { createStudioEnvironment } from '../render/studioEnvironment';
 
 /**
  * THE THRONE ROOM: a dark royal hall. Polished black marble, a crimson carpet running up a stepped dais to a towering
@@ -27,19 +28,89 @@ function canvasTex(scene: Scene, name: string, w: number, h: number, draw: (ctx:
   return t;
 }
 
+/**
+ * Normal map from a height field drawn on a canvas (white = high). Sobel filter, tangent-space RGB.
+ */
+function normalMap(scene: Scene, name: string, w: number, h: number, drawHeight: (ctx: CanvasRenderingContext2D) => void, strength = 2): DynamicTexture {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const hc = c.getContext('2d')!;
+  drawHeight(hc);
+  const src = hc.getImageData(0, 0, w, h).data;
+  const t = new DynamicTexture(name, { width: w, height: h }, scene, true);
+  const ctx = t.getContext() as CanvasRenderingContext2D;
+  const out = ctx.createImageData(w, h);
+  const H = (x: number, y: number) => src[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const dx = (H(x + 1, y - 1) + 2 * H(x + 1, y) + H(x + 1, y + 1) - H(x - 1, y - 1) - 2 * H(x - 1, y) - H(x - 1, y + 1)) * strength;
+      const dy = (H(x - 1, y + 1) + 2 * H(x, y + 1) + H(x + 1, y + 1) - H(x - 1, y - 1) - 2 * H(x, y - 1) - H(x + 1, y - 1)) * strength;
+      const l = Math.hypot(dx, dy, 1);
+      const o = (y * w + x) * 4;
+      out.data[o] = ((-dx / l) * 0.5 + 0.5) * 255;
+      out.data[o + 1] = ((dy / l) * 0.5 + 0.5) * 255;
+      out.data[o + 2] = ((1 / l) * 0.5 + 0.5) * 255;
+      out.data[o + 3] = 255;
+    }
+  ctx.putImageData(out, 0, 0);
+  t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
+  t.update();
+  return t;
+}
+
+/** Fine random grain for height maps (fabric, stone pitting). */
+function grain(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number, amount: number) {
+  const rnd = seeded(seed);
+  for (let i = 0; i < (w * h) / 6; i++) {
+    const v = rnd();
+    ctx.fillStyle = `rgba(${v < 0.5 ? '0,0,0' : '255,255,255'},${rnd() * amount})`;
+    ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
+  }
+}
+
 /** Black and dark-grey marble tiles with pale veins. */
 function marbleTexture(scene: Scene): DynamicTexture {
-  return canvasTex(scene, 'trMarble', 512, 512, (ctx) => {
+  return canvasTex(scene, 'trMarble', 1024, 1024, (ctx) => {
     const rnd = seeded(31);
     const n = 4;
-    const s = 512 / n;
+    const s = 1024 / n;
     for (let i = 0; i < n; i++)
       for (let j = 0; j < n; j++) {
         const dark = (i + j) % 2 === 0;
-        ctx.fillStyle = dark ? '#07060a' : '#1c1a20';
+        const base = ctx.createLinearGradient(i * s, j * s, (i + 1) * s, (j + 1) * s);
+        base.addColorStop(0, dark ? '#08070b' : '#22202a');
+        base.addColorStop(0.5, dark ? '#0d0b10' : '#2a2731');
+        base.addColorStop(1, dark ? '#060508' : '#1d1b22');
+        ctx.fillStyle = base;
         ctx.fillRect(i * s, j * s, s, s);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(i * s, j * s, s, s);
+        ctx.clip();
+        // soft clouds in the stone
+        for (let k = 0; k < 6; k++) {
+          const cx = i * s + rnd() * s, cy = j * s + rnd() * s, rr = s * (0.2 + rnd() * 0.4);
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+          g.addColorStop(0, dark ? 'rgba(60,45,35,0.18)' : 'rgba(200,195,210,0.1)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(i * s, j * s, s, s);
+        }
+        // blurred under-veins, then crisp veins
+        ctx.filter = 'blur(3px)';
+        for (let v = 0; v < 3; v++) {
+          ctx.strokeStyle = dark ? 'rgba(170,130,80,0.18)' : 'rgba(235,230,240,0.16)';
+          ctx.lineWidth = 4 + rnd() * 6;
+          ctx.beginPath();
+          let x = i * s + rnd() * s, y = j * s;
+          ctx.moveTo(x, y);
+          for (let k = 0; k < 10; k++) { x += (rnd() - 0.5) * 70; y += s / 10; ctx.lineTo(x, y); }
+          ctx.stroke();
+        }
+        ctx.filter = 'none';
         // veins
-        for (let v = 0; v < 4; v++) {
+        for (let v = 0; v < 6; v++) {
           ctx.strokeStyle = dark ? `rgba(180,150,110,${0.08 + rnd() * 0.1})` : `rgba(230,225,235,${0.08 + rnd() * 0.12})`;
           ctx.lineWidth = 0.6 + rnd() * 1.4;
           ctx.beginPath();
@@ -47,16 +118,17 @@ function marbleTexture(scene: Scene): DynamicTexture {
           let y = j * s;
           ctx.moveTo(x, y);
           for (let k = 0; k < 8; k++) {
-            x += (rnd() - 0.5) * 30;
+            x += (rnd() - 0.5) * 60;
             y += s / 8;
-            ctx.lineTo(Math.max(i * s, Math.min((i + 1) * s, x)), y);
+            ctx.lineTo(x, y);
           }
           ctx.stroke();
         }
+        ctx.restore();
         // gold grout
-        ctx.strokeStyle = 'rgba(150,110,40,0.55)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(i * s + 1, j * s + 1, s - 2, s - 2);
+        ctx.strokeStyle = 'rgba(120,88,34,0.8)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(i * s + 2, j * s + 2, s - 4, s - 4);
       }
   }, true);
 }
@@ -215,7 +287,7 @@ function windowTexture(scene: Scene): DynamicTexture {
 export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
   const root = new TransformNode('throneRoom', scene);
   const glow: Mesh[] = [];
-  const mats: StandardMaterial[] = [];
+  const mats: Material[] = [];
   const texes: DynamicTexture[] = [];
   const mat = (name: string, diffuse: string, emissive?: string, spec = 0.1, power = 32) => {
     const m = new StandardMaterial(name, scene);
@@ -226,7 +298,7 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
     mats.push(m);
     return m;
   };
-  const place = <T extends Mesh>(m: T, pos: Vector3, material: StandardMaterial, parent: TransformNode = root): T => {
+  const place = <T extends Mesh>(m: T, pos: Vector3, material: Material, parent: TransformNode = root): T => {
     m.position = pos;
     m.material = material;
     m.parent = parent;
@@ -244,12 +316,32 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
   scene.fogDensity = 0.022;
   scene.fogColor = new Color3(0.05, 0.025, 0.03);
 
-  // Materials
-  const gold = mat('trGold', '#8a6420', '#140c02', 1, 72);
-  const goldBright = mat('trGoldBright', '#d9a840', '#5a3a08', 1, 96);
-  const velvet = mat('trVelvet', '#6e0a18', '#120002', 0.15);
-  const darkMarble = mat('trDarkMarble', '#18151c', undefined, 0.7, 96);
-  const iron = mat('trIron', '#1a1716', undefined, 0.4);
+  // Physically based materials: real metal for the gold, polished stone, velvet with sheen. Metals and stone reflect
+  // the room itself (a reflection probe rendered once, below), so the gold picks up firelight and windows.
+  const pbrMats: PBRMaterial[] = [];
+  const pbr = (name: string, albedo: string, metallic: number, roughness: number, emissive?: string) => {
+    const m = new PBRMaterial(name, scene);
+    m.albedoColor = Color3.FromHexString(albedo).toLinearSpace();
+    m.metallic = metallic;
+    m.roughness = roughness;
+    if (emissive) m.emissiveColor = Color3.FromHexString(emissive).toLinearSpace();
+    m.usePhysicalLightFalloff = false;
+    m.directIntensity = 2.2;
+    m.environmentIntensity = 1.5;
+    mats.push(m);
+    pbrMats.push(m);
+    return m;
+  };
+  const gold = pbr('trGold', '#d9a548', 1, 0.38);
+  const goldBright = pbr('trGoldBright', '#ffd06a', 1, 0.24);
+  const velvet = pbr('trVelvet', '#5c0814', 0, 0.82);
+  velvet.sheen.isEnabled = true;
+  velvet.sheen.color = new Color3(1, 0.35, 0.4);
+  velvet.sheen.intensity = 0.6;
+  const darkMarble = pbr('trDarkMarble', '#16131a', 0, 0.14);
+  darkMarble.clearCoat.isEnabled = true;
+  darkMarble.clearCoat.intensity = 0.6;
+  const iron = pbr('trIron', '#2b2724', 0.85, 0.55);
 
   // Lights: warm firelight from the braziers, cold moonlight from the windows, a gold key on the throne
   const hemi = new HemisphericLight('trHemi', new Vector3(0, 1, -0.3), scene);
@@ -280,11 +372,27 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
   }
 
   // Floor: polished marble with reflections
-  const floorMat = mat('trFloorMat', '#ffffff', undefined, 0.8, 128);
+  const floorMat = pbr('trFloorMat', '#ffffff', 0, 0.16);
   const ft = tex(marbleTexture(scene));
   ft.uScale = 7;
   ft.vScale = 6;
-  floorMat.diffuseTexture = ft;
+  floorMat.albedoTexture = ft;
+  floorMat.clearCoat.isEnabled = true;
+  floorMat.clearCoat.intensity = 0.8;
+  floorMat.clearCoat.roughness = 0.05;
+  const fn = tex(normalMap(scene, 'trFloorN', 512, 512, (c) => {
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, 512, 512);
+    c.strokeStyle = '#000';
+    c.lineWidth = 5;
+    for (let k = 0; k <= 4; k++) {
+      c.beginPath(); c.moveTo(k * 128, 0); c.lineTo(k * 128, 512); c.stroke();
+      c.beginPath(); c.moveTo(0, k * 128); c.lineTo(512, k * 128); c.stroke();
+    }
+  }, 1.5));
+  fn.uScale = 7;
+  fn.vScale = 6;
+  floorMat.bumpTexture = fn;
   const floor = place(MeshBuilder.CreateGround('trFloor', { width: 32, height: 28 }, scene), new Vector3(0, 0, 2), floorMat);
   floor.receiveShadows = true;
   let mirror: MirrorTexture | null = null;
@@ -296,10 +404,21 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
   }
 
   // Royal carpet up the middle to the dais
-  const carpetMat = mat('trCarpetMat', '#ffffff', '#140204', 0.05);
+  const carpetMat = pbr('trCarpetMat', '#ffffff', 0, 0.92);
   const ct = tex(carpetTexture(scene));
   ct.vScale = 5;
-  carpetMat.diffuseTexture = ct;
+  carpetMat.albedoTexture = ct;
+  carpetMat.sheen.isEnabled = true;
+  carpetMat.sheen.color = new Color3(1, 0.3, 0.3);
+  carpetMat.sheen.intensity = 0.5;
+  const cn = tex(normalMap(scene, 'trCarpetN', 256, 256, (c) => {
+    c.fillStyle = '#808080';
+    c.fillRect(0, 0, 256, 256);
+    grain(c, 256, 256, 3, 0.5);
+  }, 1.2));
+  cn.uScale = 6;
+  cn.vScale = 30;
+  carpetMat.bumpTexture = cn;
   const carpet = place(MeshBuilder.CreateGround('trCarpet', { width: 3.2, height: 18 }, scene), new Vector3(0, 0.012, -2.2), carpetMat);
   carpet.receiveShadows = true;
 
@@ -313,7 +432,7 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
   steps.forEach((s, i) => {
     place(MeshBuilder.CreateBox('trStep' + i, { width: s.w, height: 0.3, depth: s.d }, scene), new Vector3(0, s.y, s.z), darkMarble).receiveShadows = true;
     const edge = place(MeshBuilder.CreateBox('trStepEdge' + i, { width: s.w + 0.02, height: 0.04, depth: 0.04 }, scene), new Vector3(0, s.y + 0.15, s.z - s.d / 2), goldBright);
-    glow.push(edge);
+    void edge;
     place(MeshBuilder.CreateBox('trStepCarpet' + i, { width: 3.2, height: 0.31, depth: s.d - 0.2 }, scene), new Vector3(0, s.y + 0.005, s.z + 0.1), carpetMat);
   });
   const daisTop = 0.9;
@@ -348,19 +467,17 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
   const crown = new TransformNode('trCrown', scene);
   crown.parent = root;
   crown.position = new Vector3(0, daisTop + 6.6, daisZ + 1.5);
-  const crownGold = mat('trCrownGold', '#ffcf55', '#b07a10', 1, 128);
+  const crownGold = pbr('trCrownGold', '#ffd774', 1, 0.2, '#5a3608');
   place(MeshBuilder.CreateCylinder('trCrownBand', { height: 0.38, diameter: 1.3, tessellation: 32, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE }, scene), Vector3.Zero(), crownGold, crown);
   for (const y of [-0.19, 0.19]) {
-    const rim = place(MeshBuilder.CreateTorus('trCrownRim', { diameter: 1.32, thickness: 0.07, tessellation: 32 }, scene), new Vector3(0, y, 0), crownGold, crown);
-    glow.push(rim);
+    place(MeshBuilder.CreateTorus('trCrownRim', { diameter: 1.32, thickness: 0.07, tessellation: 32 }, scene), new Vector3(0, y, 0), crownGold, crown);
   }
   const gemMat = mat('trGem', '#ff2040', '#ff1030', 1);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const spike = place(MeshBuilder.CreateCylinder('trSpike', { height: 0.55, diameterTop: 0, diameterBottom: 0.3, tessellation: 4 }, scene), new Vector3(Math.cos(a) * 0.62, 0.45, Math.sin(a) * 0.62), crownGold, crown);
     spike.rotation.y = -a;
-    const tip = place(MeshBuilder.CreateSphere('trSpikeTip', { diameter: 0.12, segments: 8 }, scene), new Vector3(Math.cos(a) * 0.62, 0.75, Math.sin(a) * 0.62), crownGold, crown);
-    glow.push(tip);
+    place(MeshBuilder.CreateSphere('trSpikeTip', { diameter: 0.12, segments: 8 }, scene), new Vector3(Math.cos(a) * 0.62, 0.75, Math.sin(a) * 0.62), crownGold, crown);
     const gem = place(MeshBuilder.CreatePolyhedron('trCrownGem', { type: 1, size: 0.07 }, scene), new Vector3(Math.cos(a) * 0.67, 0, Math.sin(a) * 0.67), gemMat, crown);
     glow.push(gem);
   }
@@ -388,11 +505,28 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
   place(MeshBuilder.CreateCylinder('trShaft', { height: 11, diameterTop: 1.2, diameterBottom: 5.2, tessellation: 24, cap: Mesh.NO_CAP }, scene), new Vector3(0, 6.4, daisZ + 1.2), shaftMat);
 
   // Walls
-  const stoneMat = mat('trStoneMat', '#ffffff', undefined, 0.15);
+  const stoneMat = pbr('trStoneMat', '#ffffff', 0, 0.88);
   const st = tex(stoneTexture(scene));
   st.uScale = 6;
   st.vScale = 3;
-  stoneMat.diffuseTexture = st;
+  stoneMat.albedoTexture = st;
+  const sn = tex(normalMap(scene, 'trStoneN', 512, 512, (c) => {
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, 512, 512);
+    const ph = 64;
+    for (let row = 0; row < 8; row++) {
+      for (let x = row % 2 ? -64 : 0; x < 512; x += 128) {
+        const g = c.createLinearGradient(0, row * ph, 0, row * ph + ph);
+        g.addColorStop(0, '#999'); g.addColorStop(0.15, '#eee'); g.addColorStop(0.85, '#ddd'); g.addColorStop(1, '#888');
+        c.fillStyle = g;
+        c.fillRect(x + 3, row * ph + 3, 122, ph - 6);
+      }
+    }
+    grain(c, 512, 512, 11, 0.35);
+  }, 2.5));
+  sn.uScale = 6;
+  sn.vScale = 3;
+  stoneMat.bumpTexture = sn;
   place(MeshBuilder.CreatePlane('trBackWall', { width: 34, height: 14 }, scene), new Vector3(0, 7, 14), stoneMat);
   for (const x of [-15, 15]) {
     const sw = place(MeshBuilder.CreatePlane('trSideWall', { width: 30, height: 14 }, scene), new Vector3(x, 7, 1), stoneMat);
@@ -403,7 +537,7 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
   const ceil = place(MeshBuilder.CreatePlane('trCeil', { width: 34, height: 30 }, scene), new Vector3(0, 13, 1), mat('trCeilMat', '#08060a'));
   ceil.rotation.x = -Math.PI / 2;
   // gold cornice along the back wall
-  glow.push(place(MeshBuilder.CreateBox('trCornice', { width: 30, height: 0.12, depth: 0.1 }, scene), new Vector3(0, 10.5, 13.9), goldBright));
+  place(MeshBuilder.CreateBox('trCornice', { width: 30, height: 0.12, depth: 0.1 }, scene), new Vector3(0, 10.5, 13.9), goldBright);
 
   // Great banner behind the throne, smaller banners between the windows
   const bigBanner = mat('trBigBanner', '#ffffff', '#1a0306', 0.05);
@@ -453,12 +587,11 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
   // Pillars: dark marble shafts with gold bases, bands and capitals
   for (const z of [3.5, 8, 12.5]) {
     for (const x of [-8.6, 8.6]) {
-      place(MeshBuilder.CreateCylinder('trPillar', { height: 12, diameter: 1.05, tessellation: 20 }, scene), new Vector3(x, 6, z), darkMarble);
+      place(MeshBuilder.CreateCylinder('trPillar', { height: 12, diameter: 1.05, tessellation: 40 }, scene), new Vector3(x, 6, z), darkMarble);
       place(MeshBuilder.CreateBox('trPillarBase', { width: 1.5, height: 0.6, depth: 1.5 }, scene), new Vector3(x, 0.3, z), gold);
       place(MeshBuilder.CreateBox('trPillarCap', { width: 1.5, height: 0.5, depth: 1.5 }, scene), new Vector3(x, 10.6, z), gold);
       for (const y of [0.8, 3.6, 10.2]) {
-        const band = place(MeshBuilder.CreateTorus('trBand', { diameter: 1.08, thickness: 0.08, tessellation: 24 }, scene), new Vector3(x, y, z), goldBright);
-        glow.push(band);
+        place(MeshBuilder.CreateTorus('trBand', { diameter: 1.08, thickness: 0.08, tessellation: 24 }, scene), new Vector3(x, y, z), goldBright);
       }
     }
   }
@@ -573,6 +706,11 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
 
   if (mirror) mirror.renderList = [];
 
+  // Warm firelit surroundings for the metal and polished stone to reflect (restored when the arena is disposed)
+  const prevEnv = scene.environmentTexture;
+  const env = createStudioEnvironment(scene, [0.85, 0.42, 0.14]);
+  scene.environmentTexture = env;
+
   const crownY = crown.position.y;
   const arena: Arena = {
     id: 'throne-room',
@@ -604,6 +742,8 @@ export function buildThroneRoom(scene: Scene, quality: GraphicsQuality): Arena {
       }
     },
     dispose() {
+      if (scene.environmentTexture === env) scene.environmentTexture = prevEnv;
+      env.dispose();
       particles.forEach((p) => p.dispose());
       shadow?.dispose();
       mirror?.dispose();

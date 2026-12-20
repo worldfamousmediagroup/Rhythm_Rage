@@ -497,3 +497,19 @@ img.vs-art { object-fit: contain; object-position: 50% 100%; background: transpa
 .select-grid.compact ~ .select-options { left: 30px; bottom: 92px; transform: none; width: 440px; }
 .select-grid.compact ~ .select-options .opt-label { width: 130px; }
 .select-options .swap-hint { margin-top: 10px; font-size: 11px; letter-spacing: 1px; color: #9fa2ab; text-align: center; }
+
+/* SUPER METER */
+.meter .super-title { font-family: var(--display); letter-spacing: 4px; color: #e9e2cf; }
+.meter .super-stock { margin: 0 8px; color: var(--gold); letter-spacing: 1px; }
+.super-bar { position: relative; height: 14px; background: #121318; border: 1px solid #3a3d47; transform: skewX(-25deg); overflow: hidden; }
+.super-fill { position: absolute; top: 0; bottom: 0; left: 0; background: linear-gradient(90deg, #6d1020, #c8102e 60%, #ff5a3a); transition: width 0.12s linear; }
+.right .super-fill { left: auto; right: 0; background: linear-gradient(270deg, #6d1020, #c8102e 60%, #ff5a3a); }
+.super-notch { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #e9e2cf; opacity: 0.7; }
+.super-ready .super-fill { background: linear-gradient(90deg, #8a6d1d, var(--gold) 70%, #fff3c4); box-shadow: 0 0 14px var(--gold); }
+.right.super-ready .super-fill { background: linear-gradient(270deg, #8a6d1d, var(--gold) 70%, #fff3c4); }
+.super-ready .super-bar { border-color: var(--gold); box-shadow: 0 0 12px rgba(212,175,55,0.7); animation: superGlow 0.8s ease-in-out infinite alternate; }
+.super-prompt { margin-top: 6px; display: inline-block; padding: 2px 10px; font-family: var(--display); font-size: 14px; letter-spacing: 3px; color: #1a1206; background: linear-gradient(90deg, #f7d774, var(--gold)); animation: superFlash 0.6s ease-in-out infinite alternate; }
+.super-prompt b { color: #7a0a1a; }
+@keyframes superGlow { from { box-shadow: 0 0 6px rgba(212,175,55,0.5); } to { box-shadow: 0 0 18px rgba(255,215,90,0.95); } }
+@keyframes superFlash { from { opacity: 0.75; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .super-ready .super-bar, .super-prompt { animation: none; } }
