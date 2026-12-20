@@ -11,6 +11,7 @@ import { audio } from '../../audio/audioEngine';
 import { personalArt } from '../../personal/personalPack';
 import { CREATOR_PACK, creatorDef, creatorUnlocked as creatorUnlockedFn } from '../../data/fighters/creator';
 import { LegendaryCard } from './LegendaryCard';
+import { BACKDROP_ARENAS } from '../../data/backdropArenaList';
 
 export type SelectMode = 'cpu' | 'versus' | 'training' | 'arcade';
 
@@ -182,6 +183,7 @@ export function CharacterSelect({ mode }: { mode: SelectMode }) {
 
   return (
     <div className="select-screen" data-testid="character-select">
+      <SelectBackdrop arenaId={ARENAS[arena].id} />
       <StageArt def={picks[0] ?? (phase === 'p1' ? hoveredDef ?? null : null)} side="left" picked={!!picks[0]} />
       <StageArt def={picks[1] ?? (phase === 'p2' ? hoveredDef ?? null : null)} side="right" picked={!!picks[1]} />
       <div className="select-header">
@@ -389,4 +391,15 @@ export function Stats({ stats, overall }: { stats: FighterStats; overall?: numbe
       ))}
     </div>
   );
+}
+
+/**
+ * Painted backdrop behind the select screen: the picked painted arena, or The King's Chamber while the arena is
+ * Random. A built-in 3D arena (or a clone without the private art pack) shows the live 3D preview instead.
+ */
+function SelectBackdrop({ arenaId }: { arenaId: string }) {
+  const painted = BACKDROP_ARENAS.find((a) => a.id === arenaId)
+    ?? (arenaId === RANDOM_ARENA ? BACKDROP_ARENAS.find((a) => a.id === 'the-kings-chamber') ?? BACKDROP_ARENAS[0] : undefined);
+  if (!painted) return null;
+  return <div key={painted.id} className="select-backdrop" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}${painted.image})` }} data-testid="select-backdrop" />;
 }

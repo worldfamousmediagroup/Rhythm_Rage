@@ -204,18 +204,18 @@ test('a picked fighter can be changed before the fight (button, tap and Esc)', a
   // change Player 1 with the on-screen button, then tap a different fighter
   await page.getByTestId('change-p1').click();
   await expect(page.getByTestId('match-options')).toBeHidden();
-  await page.getByTestId('tile-miss-voltage').click();
-  await expect(p1Name).toHaveText('MISS VOLTAGE');
-  expect(before).not.toBe('MISS VOLTAGE');
-  await page.getByTestId('tile-titan-soul').click(); // CPU
+  await page.getByTestId('tile-havoc').click();
+  await expect(p1Name).toHaveText('HAVOC');
+  expect(before).not.toBe('HAVOC');
+  await page.getByTestId('tile-titan').click(); // CPU
   await expect(page.getByTestId('match-options')).toBeVisible();
-  await expect(page.locator('.side-panel.right .side-name')).toHaveText('TITAN SOUL');
+  await expect(page.locator('.side-panel.right .side-name')).toHaveText('TITAN');
   // Esc goes back to the CPU pick, keeping Player 1
   await press(page, 'Escape');
   await expect(page.getByTestId('match-options')).toBeHidden();
   await page.getByTestId('tile-shadow-angel').click();
   await expect(page.locator('.side-panel.right .side-name')).toHaveText('SHADOW ANGEL');
-  await expect(p1Name).toHaveText('MISS VOLTAGE');
+  await expect(p1Name).toHaveText('HAVOC');
   expect(errors).toEqual([]);
 });
 

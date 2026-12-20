@@ -376,14 +376,39 @@ img.vs-art { object-fit: contain; object-position: 50% 100%; background: transpa
 .change-pick:hover { background: var(--crimson); }
 /* select screen: the fighters' full artwork stands where the 3D figures were */
 .stage-art { position: absolute; bottom: 4vh; height: 74vh; max-width: 34vw; object-fit: contain; object-position: 50% 100%; pointer-events: none; z-index: 0;
-  filter: drop-shadow(0 10px 30px rgba(0,0,0,0.7)); animation: stageIn 0.25s ease-out; }
-.stage-art.left { left: 17vw; }
-.stage-art.right { right: 17vw; transform: scaleX(-1); }
+  filter: drop-shadow(0 10px 30px rgba(0,0,0,0.7)); transform-origin: 50% 100%;
+  animation: stageIn 0.25s ease-out, stageBreathe 3.4s ease-in-out 0.25s infinite; }
+.stage-art.left { left: 17vw; --flip: 1; }
+.stage-art.right { right: 17vw; --flip: -1; transform: scaleX(-1); }
+/* idle: slow breathing and a slight sway while a fighter is shown */
+@keyframes stageBreathe {
+  0%, 100% { transform: scaleX(var(--flip)) translateY(0) rotate(0deg) scaleY(1); }
+  25% { transform: scaleX(var(--flip)) translateX(-0.25vw) rotate(-0.6deg) scaleY(1.008); }
+  50% { transform: scaleX(var(--flip)) translateY(-0.5vh) rotate(0deg) scaleY(1.016); }
+  75% { transform: scaleX(var(--flip)) translateX(0.25vw) rotate(0.6deg) scaleY(1.008); }
+}
+/* picked: a ready-to-fight bounce, as if settling into a stance */
+@keyframes stageStance {
+  0%, 100% { transform: scaleX(var(--flip)) translateY(0) rotate(0deg) scaleY(1); }
+  30% { transform: scaleX(var(--flip)) translateY(0.9vh) rotate(-0.8deg) scaleY(0.985); }
+  55% { transform: scaleX(var(--flip)) translateY(-0.4vh) rotate(0.5deg) scaleY(1.01); }
+  80% { transform: scaleX(var(--flip)) translateX(0.3vw) translateY(0.3vh) rotate(0.9deg) scaleY(0.995); }
+}
+@media (prefers-reduced-motion: reduce) { .stage-art, .stage-art.picked { animation: stageIn 0.25s ease-out; } }
 @keyframes stageIn { from { opacity: 0; } to { opacity: 1; } }
 .select-screen > :not(.stage-art) { z-index: 1; }
+.select-screen { isolation: isolate; }
+.select-screen > .select-backdrop { position: absolute; inset: 0; z-index: -1; background-size: cover; background-position: 50% 40%;
+  animation: stageIn 0.5s ease-out, backdropDrift 40s ease-in-out infinite alternate; }
+/* darken the edges and the bottom so the fighters, names and grid stay readable */
+.select-backdrop::after { content: ''; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 70% 60% at 50% 42%, rgba(8,9,13,0.15) 0%, rgba(8,9,13,0.55) 70%, rgba(8,9,13,0.85) 100%),
+    linear-gradient(180deg, rgba(8,9,13,0.75) 0%, rgba(8,9,13,0.1) 24%, rgba(8,9,13,0.1) 55%, rgba(8,9,13,0.92) 82%); }
+@keyframes backdropDrift { from { transform: scale(1.02); } to { transform: scale(1.08) translateX(-1%); } }
+@media (prefers-reduced-motion: reduce) { .select-screen > .select-backdrop { animation: stageIn 0.5s ease-out; } }
 .select-header { position: relative; }
-.stage-art.picked { animation: stagePick 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-.stage-art.right.picked { animation-name: stagePickR; }
+.stage-art.picked { animation: stagePick 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2), stageStance 1.6s ease-in-out 0.7s infinite; }
+.stage-art.right.picked { animation-name: stagePickR, stageStance; }
 .stage-art.legend.picked { filter: drop-shadow(0 0 28px rgba(212,175,55,0.75)) drop-shadow(0 10px 30px rgba(0,0,0,0.7)); height: 80vh; }
 @keyframes stagePick { 0% { opacity: 0.2; transform: scale(0.9); filter: brightness(2.2); } 60% { transform: scale(1.05); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes stagePickR { 0% { opacity: 0.2; transform: scaleX(-1) scale(0.9); filter: brightness(2.2); } 60% { transform: scaleX(-1) scale(1.05); } 100% { opacity: 1; transform: scaleX(-1) scale(1); } }
