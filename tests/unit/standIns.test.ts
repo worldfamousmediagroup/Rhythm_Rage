@@ -7,7 +7,7 @@ describe('stand-in fighters', () => {
   });
   it('stand-ins are labelled, keep their own name and super name, and borrow a built kit', () => {
     const standIns = ROSTER.filter((r) => r.standIn && !r.secret); // the Arcade boss stand-in is CPU only
-    expect(standIns.length).toBe(18);
+    expect(standIns.length).toBe(16);
     for (const r of standIns) {
       const d = getFighter(r.id);
       expect(d.name).toBe(r.name);

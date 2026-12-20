@@ -7,13 +7,11 @@ import { GRAVITY_X, MISS_VOLTAGE, MOON_PHANTOM, QUEEN_SOLARA, SHADOW_ANGEL, TITA
 /**
  * Character registry for the PUBLIC build: OVERTHROWN.
  *
- * 24 original fictional fighters plus a secret final boss. Only fighters whose gameplay is really
- * implemented have a `def`; the rest are shown on the select screen as COMING SOON and cannot be
- * picked. No real performer's likeness, voice or music is used anywhere in the build.
+ * The owner's OVERTHROWN character designs: 22 original fictional fighters in four factions plus a secret
+ * final boss. Six own a finished move set; the others are playable stand-ins on one of those six, clearly
+ * labelled. No real performer's likeness, voice or music is used anywhere in the build.
  *
- * `art` points at select-screen / VS art cut from the approved concept sheets. Two sheet images
- * are deliberately NOT shipped (Royal Vex shows a silhouette; Moon Phantom's art comes from a later, original
- * card) because those drawings resemble real performers too closely.
+ * `art` points at select-screen / VS art cut from the owner's character design sheets (labels cropped off).
  */
 export interface RosterEntry {
   id: string;
@@ -39,44 +37,70 @@ const e = (id: string, name: string, gender: 'male' | 'female', archetype: strin
   id, name, gender, archetype, superName, def, art,
 });
 
+/** True when a fighter has her or his own imported 3D body (see tools/character-builder/import-model.mjs). */
+const hasBody = (id: string) => id in (generatedModels as { characters: Record<string, unknown> }).characters;
+
+const withSuper = (base: FighterDef, superName: string) =>
+  Object.fromEntries(Object.entries(base.moves).map(([k, m]) => [k, k === 'super' ? { ...m, name: superName } : m]));
+
+/**
+ * A fighter who owns one of the six finished move sets under a new identity (name, art, bio, super name).
+ * The 3D body stays the move set's original model until the fighter's own model is imported.
+ */
+function owner(base: FighterDef, id: string, name: string, archetype: string, superName: string, title: string, energy: string, bio: string): FighterDef {
+  return {
+    ...base, id, name, title, archetype, style: archetype, signature: superName, energy, moves: withSuper(base, superName), playable: true,
+    bio: hasBody(id) ? bio : `${bio} (${name}'s own 3D model is not made yet, so ${base.gender === 'female' ? 'she' : 'he'} uses a temporary body.)`,
+    ...(hasBody(id) ? { body: id } : {}),
+  };
+}
+
+const VELOCITY = owner(MISS_VOLTAGE, 'velocity', 'VELOCITY', 'Speed rushdown', 'Redline Rush', 'Royal Bloodline', '#FF7A1A',
+  'The fastest runner the Royal Bloodline ever raised. Velocity never lets a rival breathe: blurring jabs, multi-hit rushes and kicks that keep the pressure on even when they are blocked.');
+const VANDAL = owner(GRAVITY_X, 'vandal', 'VANDAL', 'Street acrobat', 'Wildstyle Breaker', 'Underground', '#E8452C',
+  'A rooftop painter who tags the city by night and fights the same way: off walls, upside down and out of reach. Vandal hangs in the air a beat longer than anyone and comes down like a dropped spray can.');
+const TITAN = owner(TITAN_SOUL, 'titan', 'TITAN', 'Heavyweight grappler', 'Iron Collapse', 'Elite', '#E0A040',
+  'A foundry giant with a steam-driven iron arm. Titan walks through punches, catches rivals in a crushing grip and ends fights with one enormous slam.');
+const EMPRESS = owner(QUEEN_SOLARA, 'the-empress', 'EMPRESS', 'Zoner', 'Imperial Decree', 'Elite', '#F2C45A',
+  'She rules the Elite from a throne of gold. Empress keeps rivals at a distance with waves of golden light and punishes anyone who jumps at her with a pillar of fire.');
+
 /**
  * Stand-in kit: a not-yet-built fighter plays with a finished fighter's move set and 3D body, under their
  * own name, portrait and super name. Clearly labelled STAND-IN everywhere so nobody mistakes it for the
  * fighter's real kit.
  */
-/** True when a fighter has her or his own imported 3D body (see tools/character-builder/import-model.mjs). */
-const hasBody = (id: string) => id in (generatedModels as { characters: Record<string, unknown> }).characters;
-
 function standIn(id: string, name: string, gender: 'male' | 'female', archetype: string, superName: string, base: FighterDef, art = true): RosterEntry {
-  const moves = Object.fromEntries(Object.entries(base.moves).map(([k, m]) => [k, k === 'super' ? { ...m, name: superName } : m]));
   const def: FighterDef = {
     ...base,
     id,
     name,
     title: `Stand-in kit: plays as ${base.name}`,
+    archetype,
     style: archetype,
     signature: superName,
     bio: hasBody(id)
       ? `STAND-IN KIT. ${name} has ${gender === 'female' ? 'her' : 'his'} own 3D body, but ${gender === 'female' ? 'her' : 'his'} own moves and voice are not built yet, so this version borrows ${base.name}'s fighting style.`
       : `STAND-IN. ${name}'s own moves, model and voice are not built yet, so this version borrows ${base.name}'s fighting style and 3D body.`,
-    moves,
+    moves: withSuper(base, superName),
     playable: true,
     ...(hasBody(id) ? { body: id } : {}),
   };
+  delete (def as { body?: string }).body;
+  if (hasBody(id)) def.body = id;
   return { id, name, gender, archetype, superName, def, art, standIn: { base: base.name } };
 }
 
 /**
  * The Arcade final boss. CPU only, never selectable. His own kit is not built yet, so this is a boss STAND-IN on
- * Titan Soul's moves and body, with more health and harder hits.
+ * Titan's moves and body, with more health and harder hits.
  */
 function executiveBoss(): RosterEntry {
-  const base = standIn('the-executive', 'THE EXECUTIVE', 'male', 'Final boss', 'Hostile Takeover', TITAN_SOUL, false);
+  const base = standIn('the-executive', 'THE EXECUTIVE', 'male', 'Final boss', 'Hostile Takeover', TITAN, false);
   const moves = Object.fromEntries(Object.entries(base.def!.moves).map(([k, m]) => [k, { ...m, damage: Math.round(m.damage * 1.1) }]));
   const def: FighterDef = {
     ...base.def!,
-    title: 'Final boss (stand-in kit: plays as Titan Soul)',
-    bio: "The man who owns every contract in the city. BOSS STAND-IN: The Executive's own moves, model and voice are not built yet, so this version borrows Titan Soul's fighting style and 3D body, with 30% more health and 10% harder hits.",
+    title: 'Final boss (stand-in kit: plays as Titan)',
+    bio: "The man who owns every contract in the city. BOSS STAND-IN: The Executive's own moves, model and voice are not built yet, so this version borrows Titan's fighting style and 3D body, with 30% more health and 10% harder hits.",
     physics: { ...base.def!.physics, maxHealth: Math.round(base.def!.physics.maxHealth * 1.3) },
     moves,
     playable: false,
@@ -84,41 +108,46 @@ function executiveBoss(): RosterEntry {
   return { ...base, def };
 }
 
+const own = (d: FighterDef): RosterEntry => ({ id: d.id, name: d.name, gender: d.gender, archetype: d.archetype ?? '', superName: d.signature, def: d, art: true });
+
+/**
+ * The OVERTHROWN roster (owner's character designs, 2026-12-20): 22 fighters in four factions, plus the owner's
+ * private Royal Bosses and the secret final boss. Six own a finished move set; the rest are labelled stand-ins.
+ */
 export const ROSTER: RosterEntry[] = [
-  // the first six (playable)
+  // Royal Bloodline
   e('moon-phantom', 'MOON PHANTOM', 'male', 'Evasive technician', 'Eclipse Strike', MOON_PHANTOM),
-  e('gravity-x', 'GRAVITY X', 'male', 'Aerial acrobat', 'Gravity Breaker', GRAVITY_X),
-  e('titan-soul', 'TITAN SOUL', 'male', 'Heavyweight grappler', 'Thunder Break', TITAN_SOUL),
-  e('queen-solara', 'QUEEN SOLARA', 'female', 'Zoner', 'Solar Wrath', QUEEN_SOLARA),
   e('shadow-angel', 'SHADOW ANGEL', 'female', 'Trickster', 'Silent Eclipse', SHADOW_ANGEL),
-  e('miss-voltage', 'MISS VOLTAGE', 'female', 'Rushdown', 'Electric Rhythm', MISS_VOLTAGE),
-  // the owner's private legendary fighter (present only in his private build)
+  own(VELOCITY),
+  standIn('ivory-soul', 'IVORY SOUL', 'female', 'Ice zoner', 'Frostbound Aria', EMPRESS),
+  standIn('harmony', 'HARMONY', 'female', 'Earth-ring zoner', 'Jade Cyclone', EMPRESS),
+  // Underground
+  standIn('havoc', 'HAVOC', 'male', 'Brawler', 'Demolition Day', TITAN),
+  own(VANDAL),
+  standIn('reaper', 'REAPER', 'male', 'Smoke assassin', 'Last Breath', MOON_PHANTOM),
+  standIn('knox', 'KNOX', 'male', 'Heavyweight boxer', 'Crown Knockout', TITAN),
+  standIn('renegade', 'RENEGADE', 'female', 'Combat rushdown', 'Breach and Clear', VELOCITY),
+  standIn('switchblade', 'SWITCHBLADE', 'male', 'Blade dancer', 'Steel Monsoon', VANDAL),
+  // Supernaturals
+  standIn('obsidian', 'OBSIDIAN', 'male', 'Magma juggernaut', 'Eruption', TITAN),
+  standIn('nyx', 'NYX', 'female', 'Night trickster', 'Endless Night', SHADOW_ANGEL),
+  standIn('mirage', 'MIRAGE', 'male', 'Illusionist', 'Phantom Oasis', MOON_PHANTOM),
+  standIn('venom-rose', 'VENOM ROSE', 'female', 'Poison trickster', 'Thorn Bloom', SHADOW_ANGEL),
+  standIn('tempest', 'TEMPEST', 'male', 'Storm striker', 'Thunderhead', VANDAL),
+  standIn('crimson-hex', 'CRIMSON HEX', 'female', 'Blood-sigil zoner', 'Scarlet Sigil', EMPRESS),
+  // Elite
+  own(TITAN),
+  own(EMPRESS),
+  standIn('ghost', 'GHOST', 'male', 'Stealth ninja', 'Vanishing Point', MOON_PHANTOM),
+  standIn('ronin-zero', 'RONIN ZERO', 'male', 'Cyber swordsman', 'Zero Cut', VANDAL),
+  standIn('valkyrie', 'VALKYRIE', 'female', 'Winged rushdown', 'Skyfall Lance', VELOCITY),
+  // Royal Bosses: the owner's private legendary fighters (present only in his private build)
   ...(CREATOR_PACK
     ? [{ id: CREATOR_PACK.id, name: CREATOR_PACK.legendary.name, gender: CREATOR_PACK.legendary.gender, archetype: CREATOR_PACK.legendary.archetype ?? 'Legendary',
         superName: CREATOR_PACK.legendary.signature, def: CREATOR_PACK.legendary, art: true, secret: true, creator: true } satisfies RosterEntry]
     : []),
-  // other private legendary fighters (private build only), selectable by everyone
   ...PRIVATE_LEGENDS.map((l): RosterEntry => ({ id: l.def.id, name: l.def.name, gender: l.def.gender, archetype: l.def.archetype ?? 'Legendary',
     superName: l.def.signature, def: l.def, art: true, privateLegend: true })),
-  // stand-ins: playable now with a finished fighter's kit until their own is built
-  standIn('silk-dynasty', 'SILK DYNASTY', 'male', 'Smooth counter-fighter', 'Velvet Impact', MOON_PHANTOM),
-  standIn('royal-vex', 'ROYAL VEX', 'male', 'Showman striker', 'Royal Thunder', GRAVITY_X, false),
-  standIn('mr-suave', 'MR. SUAVE', 'male', 'Counter specialist', 'Midnight Counter', MOON_PHANTOM),
-  standIn('lyrik', 'LYRIK', 'male', 'Combo technician', 'Rhythm Rush', GRAVITY_X),
-  standIn('bass-king', 'BASS KING', 'male', 'Shockwave bruiser', 'Bassquake', TITAN_SOUL),
-  standIn('tru-flame', 'TRU FLAME', 'male', 'Fire rushdown', 'Inferno Rush', GRAVITY_X),
-  standIn('nocturne', 'NOCTURNE', 'male', 'Night stalker', 'Nightfall', MOON_PHANTOM),
-  standIn('rebel-swing', 'REBEL SWING', 'male', 'Brawler', 'Rebel Strike', TITAN_SOUL),
-  standIn('gold-rush', 'GOLD RUSH', 'male', 'Power puncher', 'Golden Impact', TITAN_SOUL),
-  standIn('crimson-vixen', 'CRIMSON VIXEN', 'female', 'Aggressive kicker', 'Crimson Storm', MISS_VOLTAGE),
-  standIn('lady-triumph', 'LADY TRIUMPH', 'female', 'Resilient all-rounder', 'Soul Survivor', SHADOW_ANGEL),
-  standIn('velocity', 'VELOCITY', 'female', 'Speed kicker', 'Velocity Kick', MISS_VOLTAGE),
-  standIn('velvet-noir', 'VELVET NOIR', 'female', 'Seductive trickster', 'Midnight Embrace', SHADOW_ANGEL),
-  standIn('ivory-soul', 'IVORY SOUL', 'female', 'Graceful zoner', 'Harmony Shock', QUEEN_SOLARA),
-  standIn('harmony', 'HARMONY', 'female', 'Sonic zoner', 'Sonic Wave', QUEEN_SOLARA),
-  standIn('reign', 'REIGN', 'female', 'Royal powerhouse', 'Royal Impact', QUEEN_SOLARA),
-  standIn('nova-soul', 'NOVA SOUL', 'female', 'Cosmic mixup', 'Cosmic Shift', SHADOW_ANGEL),
-  standIn('lady-thunder', 'LADY THUNDER', 'female', 'Vocal powerhouse', 'Vocal Thunder', QUEEN_SOLARA),
   // secret final boss
   { ...executiveBoss(), secret: true },
 ];
