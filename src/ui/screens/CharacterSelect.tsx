@@ -11,6 +11,7 @@ import { audio } from '../../audio/audioEngine';
 import { personalArt } from '../../personal/personalPack';
 import { CREATOR_PACK, creatorDef, creatorUnlocked as creatorUnlockedFn } from '../../data/fighters/creator';
 import { LegendaryCard } from './LegendaryCard';
+import { LivingArt } from '../LivingArt';
 import { BACKDROP_ARENAS } from '../../data/backdropArenaList';
 
 export type SelectMode = 'cpu' | 'versus' | 'training' | 'arcade';
@@ -330,7 +331,7 @@ function StageArt({ def, side, picked }: { def: FighterDef | null; side: 'left' 
   const quote = picked && legend ? def.quotes?.entrance[0] : undefined;
   return (
     <>
-      <img key={`${art}:${picked}`} className={`stage-art ${side} ${picked ? 'picked' : ''} ${legend ? 'legend' : ''}`} src={art} alt="" draggable={false} data-testid={`stage-art-${side}`} />
+      <LivingArt src={art} picked={picked} className={`stage-art ${side} ${picked ? 'picked' : ''} ${legend ? 'legend' : ''}`} testId={`stage-art-${side}`} reducedMotion={app.settings.reducedMotion} />
       {quote && (
         <div key={`q:${def.id}`} className={`stage-quote ${side}`} data-testid={`stage-quote-${side}`}>
           “{quote}”<span>{def.name}</span>
