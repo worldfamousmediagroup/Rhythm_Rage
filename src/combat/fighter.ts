@@ -54,6 +54,8 @@ export class Fighter {
   escapable = false;
   /** Frames left wrapped in a web (render hint; the hold itself is hitstun). */
   webbed = 0;
+  /** Frames left in an ultimate's cinematic hold. */
+  cineHold = 0;
   /** Overthrow Mode activations this match (not reset between rounds). */
   overthrowUses = 0;
   /** Revenge Breaker used this round. */
@@ -188,6 +190,7 @@ export class Fighter {
     this.bound = 0;
     this.escapable = false;
     this.webbed = 0;
+    this.cineHold = 0;
     this.revengeUsed = false;
     this.invulnTimer = 0;
     this.cooldowns = {};

@@ -13,6 +13,7 @@ import type { ArenaSurge } from '../arenas/underground';
 import { FightCamera, type CameraMode } from '../camera/fightCamera';
 import { CombatEffects } from '../effects/combatEffects';
 import { CompanionFx } from '../effects/companionFx';
+import { UltimateFx } from '../effects/ultimateFx';
 import type { AnimInput } from '../animations/poses';
 import type { FighterDef, WorldBox } from '../combat/types';
 import type { Simulation } from '../combat/simulation';
@@ -65,6 +66,7 @@ export class BattleRenderer {
     this.arena = buildArena(this.arenaId, this.scene, settings.graphics);
     this.effects = new CombatEffects(this.scene, settings.graphics === 'low');
     this.companions = new CompanionFx(this.scene, this.effects, import.meta.env.BASE_URL);
+    this.ultimate = new UltimateFx(this.scene, this.effects, import.meta.env.BASE_URL);
     this.finale = new FinalNoteDirector(this.scene);
     this.applySettings(settings);
     engine.onContextLostObservable.add(() => (this.contextLost = true));
@@ -152,6 +154,8 @@ export class BattleRenderer {
   setFighters(d1: FighterDef, c1: number, d2: FighterDef, c2: number): void {
     this.lastFighters = [d1, c1, d2, c2];
     this.companions.setOwners([d1.companion, d2.companion]);
+    // one set of ultimate visuals serves whichever player performs it (also in a mirror match)
+    this.ultimate.setOwners([d1.companion, d2.companion]);
     this.companionStage = { round: 0, intro: false, victory: false, frame: 0 };
     const k1 = `${d1.id}:${c1}`;
     // Mirror match: give P2 the alternate costume automatically.
@@ -248,6 +252,7 @@ export class BattleRenderer {
     this.effects.aura(1, null);
     this.effects.projectiles([], this.time);
     this.companions.update(dt, this.time, []);
+    this.ultimate.update(dt, this.time, null, [], false);
     this.effects.dimBackground(0);
     this.hideDebug();
     this.scene.render();
@@ -416,6 +421,7 @@ export class BattleRenderer {
 
   /** Companion assists (e.g. a pet that runs in): sprites, energy trail, entrance and victory moments. */
   companions: CompanionFx;
+  ultimate: UltimateFx;
   private companionStage = { round: 0, intro: false, victory: false, frame: 0 };
 
   /** Sim companion event: the target is the other fighter. */
@@ -539,8 +545,10 @@ export class BattleRenderer {
 
     const so = sim.superFreezeOwner;
     const focus = so >= 0 ? { x: pos[so].x, y: pos[so].y, facing: sim.fighters[so].facing, strength: Math.min(1, sim.freeze / 10) } : null;
-    this.effects.dimBackground(so >= 0 ? Math.min(1, sim.freeze / 8) : 0);
-    this.camera.override = fn ? { pos: fn.camPos, target: fn.camTarget } : null;
+    this.ultimate.reducedFlashing = this.settings.reducedFlashing;
+    this.ultimate.update(dt, this.time, playing ? null : sim, pos, this.camera.cinematic);
+    this.effects.dimBackground(Math.max(so >= 0 ? Math.min(1, sim.freeze / 8) : 0, this.ultimate.dim));
+    this.camera.override = fn ? { pos: fn.camPos, target: fn.camTarget } : this.ultimate.cam;
     this.camera.update(dt, { x1: pos[0].x, y1: pos[0].y, x2: pos[1].x, y2: pos[1].y, focus, time: this.time });
     this.hype = Math.max(0.15, this.hype - dt * 0.15);
     this.arena.update(this.time, (this.time * 1.6) % 1, Math.min(1, this.hype), this.homeSurge(sim, finale));
@@ -622,6 +630,7 @@ export class BattleRenderer {
   dispose(): void {
     this.rigs?.forEach((r) => r.dispose());
     this.companions.dispose();
+    this.ultimate.dispose();
     this.effects.dispose();
     this.finale.dispose();
     this.arena.dispose();

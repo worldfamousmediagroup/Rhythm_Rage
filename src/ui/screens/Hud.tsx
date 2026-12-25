@@ -66,6 +66,7 @@ export function Hud() {
         <TouchControls
           superReady={a.meter >= SUPER_COST}
           assist={a.def.companion && a.def.moveMap.assist ? { label: a.def.companion.name, ready: !(a.cooldowns[a.def.moveMap.assist] > 0) } : undefined}
+          ultimate={a.def.moveMap.ultimate ? { label: a.def.moves[a.def.moveMap.ultimate]?.name ?? 'Ultimate', ready: sim.ultimateReady(a) } : undefined}
         />
       )}
     </div>
@@ -119,6 +120,25 @@ function CompanionReady({ f }: { f: Fighter }) {
   );
 }
 
+/** Ultimate status: an illuminated indicator once the meter is completely full (shown for both players, so the opponent can react). */
+function UltimateReady({ f, human }: { f: Fighter; human: boolean }) {
+  const id = f.def.moveMap.ultimate;
+  const u = id ? f.def.moves[id] : undefined;
+  const ready = !!u && app.session!.sim.ultimateReady(f);
+  const was = useRef(ready);
+  useEffect(() => {
+    if (ready && !was.current) audio.play('chime');
+    was.current = ready;
+  }, [ready]);
+  if (!u || !ready) return null;
+  return (
+    <div className="ultimate-ready" data-testid="ultimate-ready">
+      <span className="ult-name">{u.name.toUpperCase()}</span>
+      {human && <span className="ult-input"> · SUPER + SPECIAL</span>}
+    </div>
+  );
+}
+
 /**
  * SUPER METER: fills as you hit, block and take damage. Each half is one super; when it reaches the first notch
  * the bar glows gold, "SUPER READY" flashes with the button to press, and a chime plays.
@@ -153,6 +173,7 @@ function MeterBar({ f, side, canRage, player, human }: { f: Fighter; side: 'left
           <div key={k} className="super-notch" style={{ [side === 'left' ? 'left' : 'right']: `${((k + 1) / maxStocks) * 100}%` }} />
         ))}
       </div>
+      <UltimateReady f={f} human={human} />
       {canSuper && (
         <div className="super-prompt" data-testid={`super-ready-${side}`}>
           SUPER READY{human && <> · PRESS <b>{superLabel(player)}</b></>}
@@ -206,6 +227,9 @@ function TrainingPanel() {
       } else if (e.code === 'F2') {
         e.preventDefault();
         ses.dummyMode = DUMMY_MODES[(DUMMY_MODES.indexOf(ses.dummyMode) + 1) % DUMMY_MODES.length];
+      } else if (e.code === 'F3') {
+        e.preventDefault();
+        ses.sim.fillMeter(0);
       } else if (e.code === 'Backspace') {
         e.preventDefault();
         ses.sim.resetPositions();
@@ -249,7 +273,10 @@ function TrainingPanel() {
         )}
       </div>
       <div className="tp-title">DUMMY: {s.dummyMode.toUpperCase()}</div>
-      <div className="tp-keys">F1 hitboxes · F2 dummy mode · Backspace reset</div>
+      <div className="tp-keys">F1 hitboxes · F2 dummy mode · F3 fill meter · Backspace reset</div>
+      <button type="button" className="tp-fill" data-testid="tp-fill-meter" onPointerDown={(e) => { e.preventDefault(); s.sim.fillMeter(0); }}>
+        FILL METER
+      </button>
     </div>
   );
 }

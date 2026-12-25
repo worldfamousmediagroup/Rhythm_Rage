@@ -34,6 +34,8 @@ export class GameApp {
   /** The last blow each player took this round (for 'won with ...' achievements). */
   private lastBlow: ({ attacker: number; moveId: string } | null)[] = [null, null];
   private koBlow: { attacker: number; moveId: string } | null = null;
+  /** Per player: their ultimate connected at least once this match. */
+  private ultimateLanded = [false, false];
   disconnectNotice: string | null = null;
   /** Short-lived "controller connected / disconnected" toast. */
   padNotice: string | null = null;
@@ -135,6 +137,7 @@ export class GameApp {
       r.renderBattle(s.paused ? 0 : dt, s.sim, alpha, s.finale);
       // sounds, vibration and announcer lines cued by Final Judgment timeline
       for (const c of r.companions.cues.splice(0)) audio.play(c.cue, 1, c.x);
+      for (const c of r.ultimate.cues.splice(0)) audio.play(c);
       for (const c of r.finaleCues.splice(0)) {
         if (c.kind === 'sound' && c.name) audio.play(c.name as Sfx);
         else if (c.kind === 'announce' && c.name) audio.announce(c.name);
@@ -242,6 +245,7 @@ export class GameApp {
     this.lastResult = null;
     this.lastBlow = [null, null];
     this.koBlow = null;
+    this.ultimateLanded = [false, false];
     this.renderer!.setArena(opts.arena ?? 'underground');
     this.renderer!.setFighters(opts.p1, opts.costumes[0], opts.p2, opts.costumes[1]);
     this.renderer!.showHitboxes = false;
@@ -258,6 +262,7 @@ export class GameApp {
       switch (e.type) {
         case 'hit': {
           this.lastBlow[e.defender] = { attacker: e.attacker, moveId: e.moveId };
+          if (s.sim.fighters[e.attacker].def.moves[e.moveId]?.cine) this.ultimateLanded[e.attacker] = true;
           const heavy = e.damage >= 70;
           audio.play(e.super ? 'impact' : heavy ? 'hitHeavy' : 'hitLight', Math.min(1.2, 0.6 + e.damage / 150), e.x);
           if (e.counter) audio.play('counter');
@@ -454,7 +459,10 @@ export class GameApp {
     // secret achievement: the match-deciding blow was the player's companion assist
     let achievement: { name: string; desc: string } | undefined;
     const ach = me.def.companion?.achievement;
-    if (ach && w === 0 && this.koBlow?.attacker === 0 && wonWithCompanion(me.def, this.koBlow.moveId) && !hasAchievement(progress, ach.id)) {
+    const earnedIt = me.def.companion?.support === 'ultimate'
+      ? this.ultimateLanded[0]
+      : this.koBlow?.attacker === 0 && wonWithCompanion(me.def, this.koBlow.moveId);
+    if (ach && w === 0 && earnedIt && !hasAchievement(progress, ach.id)) {
       progress = recordAchievement(progress, ach.id);
       achievement = { name: ach.name, desc: ach.desc };
     }
@@ -544,6 +552,7 @@ export class GameApp {
     this.session.rematch();
     this.lastBlow = [null, null];
     this.koBlow = null;
+    this.ultimateLanded = [false, false];
     this.resultRecorded = false;
     this.resultsReady = false;
     this.lastResult = null;

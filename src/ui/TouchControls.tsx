@@ -42,8 +42,10 @@ const DEAD = 0.32; // of the radius
  */
 /** Down + Special + Throw in one press: a companion assist. */
 const ASSIST_BITS = Btn.Down | Btn.Special | Btn.Throw;
+/** Super + Special in one press: the fighter's ultimate (needs a full meter). */
+const ULTIMATE_BITS = Btn.Super | Btn.Special;
 
-export function TouchControls({ superReady, assist }: { superReady: boolean; assist?: { label: string; ready: boolean } }) {
+export function TouchControls({ superReady, assist, ultimate }: { superReady: boolean; assist?: { label: string; ready: boolean }; ultimate?: { label: string; ready: boolean } }) {
   const stickBits = useRef(0);
   const btnBits = useRef(0);
   const stickPtr = useRef<number | null>(null);
@@ -171,6 +173,20 @@ export function TouchControls({ superReady, assist }: { superReady: boolean; ass
           onContextMenu={(e) => e.preventDefault()}
         >
           {assist.label.toUpperCase()}
+        </button>
+      )}
+      {ultimate && (
+        <button
+          type="button"
+          className={`touch-btn touch-ultimate ${ultimate.ready ? 'ready' : ''}`}
+          data-testid="touch-ultimate"
+          disabled={!ultimate.ready}
+          onPointerDown={btnDown(ULTIMATE_BITS)}
+          onPointerUp={btnUp}
+          onPointerCancel={btnUp}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {ultimate.label.toUpperCase()}
         </button>
       )}
       <button

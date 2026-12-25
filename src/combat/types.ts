@@ -119,6 +119,14 @@ export interface MoveData {
   onHit?: string;
   /** Part of a companion-assist sequence (counts as the companion attack for results and achievements). */
   companionChain?: boolean;
+  /** Ultimate: needs a completely full meter, uses all of it, and works once per round. */
+  ultimate?: boolean;
+  /** Cinematic hold: on a clean hit the defender is locked for this many frames (no mashing out, no juggle physics) while the scripted sequence plays. */
+  hold?: number;
+  /** Cinematic stage of an ultimate (render side drives lighting, camera and companion visuals from it). */
+  cine?: 'strike' | 'summon' | 'absorb' | 'aerial' | 'slam';
+  /** Attacker height over the move: rises or falls from [0] to [1] across startup + active (a held defender is carried along). */
+  lift?: [number, number];
   /** When this move ends: the attacker goes straight into this move. */
   next?: string;
   /** Recorded voice line played when the move starts (path relative to BASE_URL; render side only). */
@@ -205,6 +213,8 @@ export interface MoveMap {
   specialP: string; // Special + punch
   specialK: string; // Special + kick
   super: string;
+  /** Super + Special with a full meter: the fighter's ultimate (once per round). */
+  ultimate?: string;
   /** Back + Special + punch / kick (third and fourth specials). */
   specialPB?: string;
   specialKB?: string;
@@ -410,6 +420,10 @@ export interface CompanionProfile {
   entranceChance: number;
   /** Text shown with the victory celebration. */
   victoryText?: string;
-  /** Secret achievement for winning a match with the companion attack as the final blow. */
+  /** Flat cut-out rig (images the size of the stand sprite): a body without arms plus each arm, which turns at its shoulder (pivots as 0..1 of width / height from the top left). */
+  rig?: { body: string; armL: string; armR: string; shoulderL: [number, number]; shoulderR: [number, number] };
+  /** How the companion fights: a called-in assist (default) or energy support inside the fighter's ultimate (untargetable, never attacks). */
+  support?: 'assist' | 'ultimate';
+  /** Secret achievement: for an assist, winning with the companion attack as the final blow; for ultimate support, winning a match in which the ultimate landed. */
   achievement?: { id: string; name: string; desc: string };
 }

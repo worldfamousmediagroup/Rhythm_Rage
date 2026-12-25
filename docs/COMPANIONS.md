@@ -50,3 +50,27 @@ To replace the sprites with a full 3D companion, these assets are needed:
 4. Audio: real recordings of the companion (the current bark is a synthesised stand-in).
 5. For a blast-style companion: run, jump, spin, energy release, landing, fist bump and idle clips, plus the
    owner's fist-bump clip. Today one standing/crouching image is scaled and flipped to suggest a spin.
+
+## Ultimates with companion support
+
+A fighter can also have an **ultimate** (`moveMap.ultimate`, a move with `ultimate: true`), and a companion can
+take part in it as untargetable energy support (`companion.support = 'ultimate'`) instead of being a called-in assist.
+
+- **Input:** Super + Special together. Needs a completely full meter (`METER_MAX`), uses all of it, once per round
+  (`Simulation.ultimateReady`). A HUD indicator with the move's name lights up for both players when it is ready,
+  so the opponent can respect it. Phones get a dedicated button. Training mode: *Fill meter* (F3 or the panel
+  button), and the ultimate is usable again after each combo.
+- **Counterplay:** the activation is followed by an ordinary opening strike with no invulnerability. It can be
+  blocked (very unsafe), jumped, stuffed or whiffed; only a clean hit starts the cinematic. The meter is spent either way.
+- **Cinematic:** a chain of moves tagged with `cine` (`strike`, `summon`, `absorb`, `aerial`, `slam`). The opening
+  strike's `hold` locks the defender (no mashing, no juggle physics); `lift` raises or lowers the attacker over a move
+  and the held defender is carried along. The round clock pauses while it plays. It is all sim data, so it is
+  deterministic and testable.
+- **Visuals** (`src/effects/ultimateFx.ts`) are driven by the attacker's current `cine` stage and frame: arena tint
+  and dimmed lights, lightning bolts, a portal, the companion stepping out and raising both hands, an energy sphere
+  that flies into the fighter, flames and crackling lightning around the fighter, a big shockwave with floor cracks
+  and a flash, and camera framings that hand back to the fight camera. Reduced flashing and the cinematic-camera
+  setting are respected.
+- **Companion art:** `companion.rig` is a flat cut-out (a body without arms plus each arm, turning at its shoulder).
+  A rigged 3D model with real step-through, hands-up and hand-off animations would replace it.
+- **Achievement:** with ultimate support, `companion.achievement` is earned by winning a match in which the ultimate landed.

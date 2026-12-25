@@ -47,7 +47,8 @@ export type Sfx =
   // Final Judgment cinematic sounds (all synthesised, original)
   | 'boom' | 'bass' | 'whoosh' | 'chime' | 'zap' | 'snap' | 'slash' | 'choir' | 'finaleSting'
   // companion assist (synthesised; the bark is a placeholder until a real recording is supplied)
-  | 'whistle' | 'bark' | 'paws' | 'lightning' | 'blast' | 'fistBump';
+  | 'whistle' | 'bark' | 'paws' | 'lightning' | 'blast' | 'fistBump'
+  | 'thunder' | 'portal' | 'charge' | 'absorb' | 'shatter';
 
 export type MusicMood = 'off' | 'menu' | 'select' | 'fight' | 'intense' | 'rage' | 'victory';
 
@@ -393,6 +394,37 @@ export class AudioEngine {
         this.impact('slam', t + 0.2, 1.0, 0, 0.6);
         this.tone(t + 0.2, 70, 0.9, out, { endFreq: 30, gain: 0.8 });
         this.noise(t + 0.2, 1.2, this.reverbSend, { freq: 400, gain: 0.5 });
+        break;
+      case 'thunder': // a crack of lightning with a rolling low rumble
+        this.noise(t, 0.08, out, { type: 'highpass', freq: 3000, gain: 0.45 * k, attack: 0.002 });
+        this.noise(t + 0.04, 1.6, out, { type: 'lowpass', freq: 220, gain: 0.55 * k, attack: 0.08 });
+        this.tone(t + 0.03, 60, 1.3, out, { endFreq: 38, gain: 0.35 * k });
+        this.noise(t, 2.2, this.reverbSend, { type: 'lowpass', freq: 500, gain: 0.3 * k });
+        break;
+      case 'portal': // a deep swirling hum opening up, with a shimmer on top
+        this.tone(t, 55, 1.4, out, { type: 'sawtooth', endFreq: 110, gain: 0.14, attack: 0.3 });
+        this.tone(t, 82, 1.4, out, { type: 'triangle', endFreq: 165, gain: 0.12, attack: 0.3 });
+        this.noise(t, 1.3, out, { type: 'bandpass', freq: 900, q: 2, gain: 0.18, attack: 0.5 });
+        this.tone(t + 0.4, 1760, 1.1, this.reverbSend, { type: 'sine', endFreq: 2637, gain: 0.08, attack: 0.3 });
+        break;
+      case 'charge': // energy gathering: a long rising tone with crackles
+        this.tone(t, 110, 1.6, out, { type: 'sawtooth', endFreq: 660, gain: 0.12, attack: 0.2 });
+        this.tone(t, 220, 1.6, this.reverbSend, { type: 'sine', endFreq: 1320, gain: 0.1, attack: 0.2 });
+        for (let n = 0; n < 6; n++) this.noise(t + 0.25 + n * 0.22, 0.05, out, { type: 'highpass', freq: 4200, gain: 0.18, attack: 0.002 });
+        break;
+      case 'absorb': // the sphere rushes in and bursts into flame
+        this.noise(t, 0.5, out, { type: 'bandpass', freq: 1200, q: 1.4, gain: 0.35, attack: 0.3 });
+        this.impact('slam', t + 0.5, 0.7, 0, 0.4);
+        this.noise(t + 0.5, 1.2, out, { type: 'lowpass', freq: 700, gain: 0.35, attack: 0.05 });
+        this.tone(t + 0.5, 98, 1.0, this.reverbSend, { type: 'sawtooth', endFreq: 196, gain: 0.12 });
+        break;
+      case 'shatter': // ground-shattering strike: crack, huge boom, electric fizz, debris and a long tail
+        this.noise(t, 0.08, out, { type: 'highpass', freq: 2600, gain: 0.7, attack: 0.001 });
+        this.impact('slam', t, 1.2, 0, 0.8);
+        this.tone(t, 55, 1.6, out, { endFreq: 24, gain: 1.0 });
+        this.noise(t + 0.05, 0.6, out, { type: 'highpass', freq: 3500, gain: 0.25, attack: 0.01 });
+        for (let n = 0; n < 8; n++) this.noise(t + 0.15 + n * 0.07, 0.04, out, { type: 'lowpass', freq: 1400, gain: 0.25, attack: 0.002 });
+        this.noise(t, 2.6, this.reverbSend, { freq: 300, gain: 0.6 });
         break;
       case 'fistBump': // knuckles meet: a soft tap with a bright sparkle
         this.noise(t, 0.05, out, { type: 'lowpass', freq: 900, gain: 0.4, attack: 0.002 });

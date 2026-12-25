@@ -19,6 +19,7 @@ const SLOT_INPUT: Record<keyof MoveMap, Tok[]> = {
   crownBreaker: ['HP', 'HK'],
   abilityHeal: ['Block', 'Special'], abilityBuff: ['Special', 'Throw'], assist: ['down', 'Special', 'Throw'],
   super: ['Super'],
+  ultimate: ['Super', 'Special'],
 };
 
 type Device = 'keyboard' | 'playstation' | 'xbox';
@@ -68,6 +69,7 @@ const SECTIONS: { title: string; slots: (keyof MoveMap)[] }[] = [
   { title: 'SPECIAL ATTACKS', slots: ['specialP', 'specialK', 'specialPB', 'specialKB'] },
   { title: 'ENHANCED SPECIALS (1 METER LEVEL)', slots: ['exP', 'exK'] },
   { title: 'CINEMATIC SUPER (2 METER LEVELS)', slots: ['super'] },
+  { title: 'ULTIMATE (FULL METER, ONCE PER ROUND)', slots: ['ultimate'] },
   { title: 'THROWS', slots: ['throw', 'throwB'] },
   { title: 'COUNTERS', slots: ['counterP', 'counterK'] },
   { title: 'LEGENDARY ABILITIES (1 METER LEVEL, ONCE PER ROUND)', slots: ['abilityHeal', 'abilityBuff'] },

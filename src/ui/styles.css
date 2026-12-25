@@ -580,3 +580,11 @@ html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparen
 .touch-btn.touch-assist.ready{opacity:1;border-color:rgba(212,175,55,.8);color:#ffd98a;box-shadow:0 0 12px rgba(200,16,46,.6)}
 @media (max-height: 430px){.touch-btn.touch-assist{bottom:calc(env(safe-area-inset-bottom) + 212px);height:34px}}
 .companion-title{color:#7fb6ff;letter-spacing:.08em;font-size:11px}
+.touch-btn.touch-ultimate{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 290px);min-width:120px;height:40px;border-radius:20px;font-size:11px;pointer-events:auto;opacity:.35}
+.touch-btn.touch-ultimate.ready{opacity:1;border-color:#4fb4ff;color:#ffe08a;box-shadow:0 0 14px rgba(60,160,255,.9),0 0 26px rgba(212,175,55,.6);animation:ultPulse 1s ease-in-out infinite alternate}
+@media (max-height: 430px){.touch-btn.touch-ultimate{bottom:calc(env(safe-area-inset-bottom) + 252px);height:34px}}
+.ultimate-ready{margin-top:4px;font-weight:900;font-size:12px;letter-spacing:.14em;color:#ffe08a;text-shadow:0 0 6px #3aa0ff,0 0 14px #3aa0ff,0 0 22px rgba(212,175,55,.8);animation:ultPulse .8s ease-in-out infinite alternate}
+.meter.right .ultimate-ready{text-align:right}
+.ultimate-ready .ult-input{color:#bfe0ff;font-size:10px}
+@keyframes ultPulse{from{filter:brightness(.85)}to{filter:brightness(1.35)}}
+.training-panel .tp-fill{margin-top:6px;pointer-events:auto;background:rgba(20,40,80,.8);color:#ffe08a;border:1px solid #4fb4ff;border-radius:6px;font:700 11px/1 inherit;padding:6px 10px;letter-spacing:.1em;cursor:pointer}

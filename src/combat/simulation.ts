@@ -182,6 +182,7 @@ export class Simulation {
       if (controllable) this.handleInput(f);
     }
     for (const f of this.fighters) this.advance(f);
+    for (const f of this.fighters) this.updateCineHold(f);
     this.updateProjectiles();
     this.resolvePushboxes();
     this.updateFacing();
@@ -192,7 +193,7 @@ export class Simulation {
     for (const f of this.fighters) this.postFrame(f);
 
     if (this.phase === 'fight') {
-      if (this.config.roundSeconds > 0) {
+      if (this.config.roundSeconds > 0 && !this.cinematicActive) {
         this.timerFrames--;
         if (this.timerFrames <= 0) {
           this.timerFrames = 0;
@@ -382,6 +383,23 @@ export class Simulation {
     return f.rage > 0 && m.ex ? Math.floor(c / 2) : c;
   }
 
+  /** The fighter's ultimate can be used now: full meter and not yet used this round. */
+  ultimateReady(f: Fighter): boolean {
+    const id = f.def.moveMap.ultimate;
+    const u = id ? f.def.moves[id] : undefined;
+    return !!u && f.meter >= C.METER_MAX && (f.abilityUses[u.id] ?? 0) < 1;
+  }
+
+  /** Training: fill a fighter's meter completely (to practise supers and ultimates). */
+  fillMeter(idx: number): void {
+    if (this.training) this.fighters[idx].meter = C.METER_MAX;
+  }
+
+  /** An ultimate cinematic is playing (the round timer pauses). */
+  get cinematicActive(): boolean {
+    return this.fighters.some((f) => f.cineHold > 0 || (f.state === 'attack' && !!f.move?.cine && f.move.cine !== 'strike'));
+  }
+
   private onCooldown(f: Fighter, m: MoveData): boolean {
     return (f.cooldowns[m.id] ?? 0) > 0;
   }
@@ -453,6 +471,14 @@ export class Simulation {
     const buf = f.buffer;
     const fr = this.frame;
     const mm = f.def.moveMap;
+    if (mm.ultimate && buf.buffered(Btn.Super, fr) && !buf.isHeld(Btn.Block) && (buf.isHeld(Btn.Special) || buf.buffered(Btn.Special, fr))) {
+      const u = f.def.moves[mm.ultimate];
+      if (u && this.ultimateReady(f)) {
+        buf.consume(Btn.Super);
+        buf.consume(Btn.Special);
+        return u;
+      }
+    }
     if (buf.buffered(Btn.Super, fr) && !buf.isHeld(Btn.Block)) {
       const s = f.def.moves[mm.super];
       if (f.meter >= this.cost(f, s)) {
@@ -505,7 +531,10 @@ export class Simulation {
   }
 
   private startMove(f: Fighter, m: MoveData): void {
-    if (m.meterCost) f.meter -= this.cost(f, m);
+    if (m.ultimate) {
+      f.meter = 0;
+      f.abilityUses[m.id] = (f.abilityUses[m.id] ?? 0) + 1;
+    } else if (m.meterCost) f.meter -= this.cost(f, m);
     if (m.cooldown) f.cooldowns[m.id] = m.cooldown;
     f.move = m;
     f.moveFrame = 0;
@@ -574,6 +603,12 @@ export class Simulation {
         const m = f.move!;
         f.moveFrame++;
         if (m.advance && f.moveFrame <= m.startup + m.active) f.x += f.facing * m.advance;
+        if (m.lift) {
+          const t = Math.min(1, f.moveFrame / Math.max(1, m.startup + m.active));
+          const e = t * t * (3 - 2 * t);
+          f.y = m.lift[0] + (m.lift[1] - m.lift[0]) * e;
+          f.vy = 0;
+        }
         if (m.teleport && f.moveFrame === m.startup) {
           const o = this.fighters[1 - f.idx];
           if (m.teleport === 'behind') {
@@ -1065,7 +1100,9 @@ export class Simulation {
     const stun = Math.max(6, m.hitstun + (counter ? C.COUNTER_HITSTUN_BONUS : 0) - decay);
 
     def.move = null;
-    if (def.airborne || m.launch || m.knockdown) {
+    const held = (!!m.hold || def.cineHold > 0) && !m.launch && !m.knockdown;
+    if (!m.hold && (m.launch || m.knockdown)) def.cineHold = 0;
+    if (!held && (def.airborne || m.launch || m.knockdown)) {
       def.setState('airHit');
       def.stateFrame = 0;
       def.vy = m.launch ?? (def.airborne ? 0.1 : 0.09);
@@ -1083,6 +1120,11 @@ export class Simulation {
       def.bound = Math.max(def.bound, m.bind);
       this.events.push({ type: 'ability', player: att.idx, moveId: m.id, kind: 'bind' });
     }
+    if (m.hold && def.state === 'hitstun') {
+      def.cineHold = m.hold;
+      def.stun = Math.max(def.stun, m.hold);
+      def.escapable = false;
+    } else if (held) def.stun = Math.max(def.stun, def.cineHold);
     if (m.immobilize && def.state === 'hitstun') {
       def.stun = Math.max(def.stun, m.immobilize);
       def.escapable = !m.web;
@@ -1094,7 +1136,7 @@ export class Simulation {
       def.pushVel = 0;
       this.events.push({ type: 'pull', attacker: att.idx, defender: def.idx });
     }
-    if (m.onHit && att.state === 'attack' && att.move === m && att.def.moves[m.onHit]) {
+    if (m.onHit && att.state === 'attack' && att.move?.id === m.id && att.def.moves[m.onHit]) {
       this.startMove(att, att.def.moves[m.onHit]);
       att.moveConnected = true;
     }
@@ -1121,6 +1163,28 @@ export class Simulation {
     }
   }
 
+  /** An ultimate's held defender stays in front of the attacker and is carried up and down with them. */
+  private updateCineHold(f: Fighter): void {
+    if (f.cineHold <= 0) return;
+    f.cineHold--;
+    const o = this.fighters[1 - f.idx];
+    const going = o.state === 'attack' && !!o.move?.cine && f.state === 'hitstun' && f.health > 0;
+    if (!going) {
+      f.cineHold = 0;
+      f.stun = Math.min(f.stun, 20);
+      if (f.y > 0.001 && f.state === 'hitstun') {
+        f.setState('airHit');
+        f.vy = 0;
+      }
+      return;
+    }
+    f.y = o.y;
+    f.vy = 0;
+    f.x = Math.max(-C.STAGE_HALF_WIDTH + 0.4, Math.min(C.STAGE_HALF_WIDTH - 0.4, o.x + o.facing * 0.95));
+    f.pushVel = 0;
+    if (f.stun < 2) f.stun = 2;
+  }
+
   // --------------------------------------------------------- per frame end
 
   private postFrame(f: Fighter): void {
@@ -1142,6 +1206,10 @@ export class Simulation {
       f.comboDamage = 0;
       f.juggle = 0;
       if (this.training && this.config.training?.infiniteHealth) f.health = f.maxHealth;
+      // Training never ends a round, so an ultimate becomes usable again once its combo is over.
+      const o = this.fighters[1 - f.idx];
+      const ult = o.def.moveMap.ultimate;
+      if (this.training && ult) delete o.abilityUses[ult];
     }
     if (this.training && this.config.training?.infiniteMeter) f.meter = C.METER_MAX;
   }
